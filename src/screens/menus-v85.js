@@ -18,7 +18,7 @@
     const menu = [];
     if (all.Career) menu.push(all.Career);
     const qp = [];
-    const play = get('1 player', '2 players co-op', '3 on 3 (beta)');
+    const play = get('1 player', '2 players co-op', '2 players versus', '2 players head to head (1 on 1)', '3 on 3 (beta)');   // (v9.36.1: the two local head-to-head modes)
     if (play.length) qp.push({ label: 'Play a game', sub: play });
     qp.push(...get('Barakah Run', 'Mini games'));
     const daily = get('Daily Scenario', 'Daily Hot Spot Challenge');

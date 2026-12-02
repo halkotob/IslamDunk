@@ -62,7 +62,7 @@ function menuNav(n, onSelect) {
 let TITLE_MENU = () => [                                  // let: v7.4 replaces the Online submenu
   { label: 'Career', act: () => { Game.screen = 'cmenu'; Game.idx = 0; Game.confirmNew = false; } },
   { label: 'Barakah Run', act: () => openBarakah() },
-  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: '2 players co-op', act: () => startSelect('2p') }, { label: '2 players versus', act: () => startSelect('2v') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
+  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: '2 players co-op', act: () => startSelect('2p') }, { label: '2 players versus', act: () => startSelect('2v') }, { label: '2 players head to head (1 on 1)', act: () => startSelect('2h') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
   { label: 'Online', sub: [{ label: 'Host: same team vs CPU', act: () => onlineEntry(0) }, { label: 'Host: head to head', act: () => onlineEntry(1) }, { label: 'Host: 1 on 1 (no CPU)', act: () => onlineEntry(2) }, { label: 'Mini games: Lightning', act: () => onlineMini('lightning') }, { label: 'Mini games: HORSE', act: () => onlineMini('horse') }, { label: 'Join with a code', act: () => onlineEntry(3) }] },
   { label: 'Options', sub: [{ label: 'Settings', act: () => { Game.screen = 'settings'; Game.idx = 0; } }, { label: 'Fun Modes', act: () => { Game.screen = 'funmodes'; Game.idx = 0; } }, { label: 'Achievements', act: () => { Game.screen = 'achievements'; Game.achPage = 0; } }, { label: 'Personal bests', act: () => { Game.screen = 'bests'; } }, { label: 'How to play', act: () => { Game.screen = 'howto'; } }, { label: 'About', act: () => { Game.screen = 'about'; } }] }
 ];
@@ -134,7 +134,7 @@ function selectUpdate() {
 function selectOK() {
   const s = Game.sel; SFX.blip();
   if (s.step === 0) { if (s.b === s.a) s.b = (s.a + 1) % teamCount(); s.step = 1; }
-  else if (s.step === 1) { if (s.mode === 'oco' || s.mode === 'ovs') openVenueSelect(v => { s.venue = v; Net.host(s.mode === 'oco' ? 'co' : 'vs', s); }); else if (s.mode === '2p' || s.mode === '2v') openVenueSelect(startMatchFromSelect); else s.step = 2; }
+  else if (s.step === 1) { if (s.mode === 'oco' || s.mode === 'ovs') openVenueSelect(v => { s.venue = v; Net.host(s.mode === 'oco' ? 'co' : 'vs', s); }); else if (s.mode === '2p' || s.mode === '2v' || s.mode === '2h') openVenueSelect(startMatchFromSelect); else s.step = 2; }
   else openVenueSelect(startMatchFromSelect);
 }
 function selectBack() {
@@ -144,9 +144,10 @@ function selectBack() {
 }
 function startMatchFromSelect(venue) {
   const s = Game.sel;
-  const humans = s.mode === '2p' ? [{ team: 0, slot: 0, pad: 0 }, { team: 0, slot: 1, pad: 1 }] : s.mode === '2v' ? [{ team: 0, slot: 0, pad: 0 }, { team: 1, slot: 0, pad: 1 }] : [{ team: 0, slot: s.ctrl, pad: 0 }];   // (2v: local versus, each captain with a CPU teammate)
-  Game.lastMatch = { tA: teamAt(s.a), tB: teamAt(s.b), humans, venue };
-  newMatch(teamAt(s.a), teamAt(s.b), { humans, venue });
+  const humans = s.mode === '2p' ? [{ team: 0, slot: 0, pad: 0 }, { team: 0, slot: 1, pad: 1 }] : (s.mode === '2v' || s.mode === '2h') ? [{ team: 0, slot: 0, pad: 0 }, { team: 1, slot: 0, pad: 1 }] : [{ team: 0, slot: s.ctrl, pad: 0 }];   // (2v: local versus, each captain with a CPU teammate)
+  const tA = s.mode === '2h' ? soloTeam(teamAt(s.a), 0) : teamAt(s.a), tB = s.mode === '2h' ? soloTeam(teamAt(s.b), 0) : teamAt(s.b);   // (2h: one on one, no CPU teammates)
+  Game.lastMatch = { tA, tB, humans, venue };
+  newMatch(tA, tB, { humans, venue });
   Game.screen = 'play'; Game.paused = false; startVenueIntro(venue);
 }
 // ------------------------------------------------------------- SETTINGS

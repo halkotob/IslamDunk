@@ -1,5 +1,13 @@
 # Changelog
 
+## 9.36.1: local head to head, one on one
+- **2 players head to head (1 on 1)** is new: P1 against P2 on one device, with no CPU teammates. P1 picks a team,
+  P2 picks a team, and each plays his team's captain.
+- **Fixed:** 9.36.0's **2 players versus** wasn't in the menu. Quick Play → Play a game now lists 1 player, 2 players
+  co-op, 2 players versus, 2 players head to head (1 on 1) and 3 on 3.
+- Controllers work as in 9.36.0: one pad and the keyboard puts the keyboard on P1 and the pad on P2.
+- Tests were skipped for this release, at the owner's request.
+
 ## 9.36.0: local two-player versus, the pad and keyboard together, dribble moves on the right stick
 - **2 players versus** is new in Quick Play, next to 2 players co-op. P1 picks a team, then P2 picks a team, and each
   plays his captain with a CPU teammate.
