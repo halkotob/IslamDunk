@@ -93,7 +93,7 @@ const MENU_HELP = {
   'Online': 'Play with a friend on another device.', 'Teams & Players': 'Make your own players and teams, and share them with codes.', 'Options': 'Your profile, settings, extras and how to play.',
   'Play a game': 'One game: alone, with a friend on this device, or 3 on 3.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
   'Mini games': 'Lightning, HORSE and King of the Court.', 'Daily challenges': 'A new scenario and a new spot pattern every day.', 'Tutorial: learn to play': 'The controls, one step at a time.',
-  '1 player': 'You and a CPU teammate against two.', '2 players co-op': 'Two players on this device, on the same team.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
+  '1 player': 'You and a CPU teammate against two.', '2 players co-op': 'Two players on this device, on the same team.', '2 players versus': 'Two players on this device against each other, each with a CPU teammate.', '2 players head to head (1 on 1)': 'Two players on this device, one on one.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
   'Tournament': 'A knockout bracket of 4 or 8 teams.', 'League': 'Play everyone, then the top two meet in the final.', 'Settings': 'Game, controls, accessibility, sound and display.',
   'Extras': 'Fun modes, achievements, personal bests and your saved clips.', 'How to play': 'Every button and what it does.', 'About': 'Who made Islam Dunk.',
   'Teams': 'Your teams: colors, crest, players and home court.', 'Players': 'Your players: looks and skills.', 'Import a code': 'Paste a team or player code from a friend.'
@@ -224,7 +224,7 @@ function drawSelect(g) {
   const head = s.step === 0 ? 'Choose your masjid' : s.step === 1 ? (s.mode === 'ovs' ? 'Choose your friend\u2019s masjid' : 'Choose your opponent') : 'Choose your player';
   g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `28px ${FONT}`; g.fillText(head, W / 2, 50);
   g.font = `14px ${BODY}`; g.fillStyle = IVORY;
-  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '2v': 'Versus: P1 picks first and P2 second; each plays his captain', '1p': '1 player vs CPU',
+  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '2v': 'Versus: P1 picks first and P2 second; each plays his captain', '2h': 'Head to head: P1 against P2, one on one, no CPU teammates', '1p': '1 player vs CPU',
     oco: 'Online, same team: you play the captain, your friend the guard', ovs: 'Online, head to head: you both play captains, CPU teammates' };
   g.fillText(subs[s.mode] || '', W / 2, 74);
   const showB = s.step >= 1;
@@ -235,7 +235,7 @@ function drawSelect(g) {
   const ay = 262, lx = s.step === 1 ? 486 : ax - 14, rx = s.step === 1 ? 934 : ax + 434;
   roundButton(g, lx, ay - 12, 20, '\u2039', () => Game.selChange && Game.selChange(-1));
   roundButton(g, rx, ay - 12, 20, '\u203A', () => Game.selChange && Game.selChange(1));
-  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && (s.mode === '2p' || s.mode === '2v')) ? 'Tip off' : 'Confirm', selectOK, true);
+  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && (s.mode === '2p' || s.mode === '2v' || s.mode === '2h')) ? 'Tip off' : 'Confirm', selectOK, true);
   g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.fillText('\u2190 \u2192 to change, Enter to confirm, Esc to go back', W / 2, 510);
 }
 const BOX_COLS = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'DNK', 'FG', 'FT', 'TOV', 'PF'], BOX_COLS_TOUCH = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', 'TOV'];
