@@ -3204,6 +3204,7 @@
   "text/screens/creator-suite/your-league-25s0ev": "8.6.0",
   "text/screens/flow/1-player-qcjbl5": "8.6.0",
   "text/screens/flow/2-players-co-op-xj6mrt": "8.6.0",
+  "text/screens/flow/2-players-versus-rtr3hf": "9.36.0",
   "text/screens/flow/about-onrqou": "8.6.0",
   "text/screens/flow/achievements-mngvdd": "8.6.0",
   "text/screens/flow/back-hzmxtu": "8.6.0",
@@ -3576,6 +3577,7 @@
   "text/screens/tutorial/dribble-moves-kkyf9j": "8.7.0",
   "text/screens/tutorial/dunk-l9pix9": "8.7.0",
   "text/screens/tutorial/exit-engmg5": "9.12.0",
+  "text/screens/tutorial/flick-the-right-stick-a-pxicn0": "9.36.0",
   "text/screens/tutorial/get-close-and-tap-steal-mi4gb2": "8.7.0",
   "text/screens/tutorial/get-close-to-the-ball-5s1tjq": "8.7.0",
   "text/screens/tutorial/get-close-to-the-ball-ammadg": "8.7.0",
@@ -3596,7 +3598,6 @@
   "text/screens/tutorial/new-to-the-game-quick-9p1vi9": "8.6.0",
   "text/screens/tutorial/play-a-match-2zwaw9": "9.12.0",
   "text/screens/tutorial/press-h-while-pushing-a-dt72gs": "8.7.0",
-  "text/screens/tutorial/press-y-while-pushing-the-924gyj": "8.7.0",
   "text/screens/tutorial/push-the-stick-past-the-xjroy1": "8.7.0",
   "text/screens/tutorial/sprint-at-the-rim-with-0fp6k0": "8.7.0",
   "text/screens/tutorial/sprint-at-the-rim-with-sgjwga": "8.7.0",
@@ -11406,6 +11407,11 @@
    "reason": "v9.17.10: the shove is removed (Turbo + Pass on defense is a steal; late and trailing, the foul on purpose). Its animation, the hard-foul call and its words, and the shove tips and goals are gone; the clean goal and scenario count fouls instead",
    "version": "9.17.10",
    "was": "phase1"
+  },
+  "text/screens/tutorial/press-y-while-pushing-the-924gyj": {
+   "reason": "9.36.0: the pad's dribble moves are on the right stick",
+   "version": "9.36.0",
+   "was": "8.7.0"
   },
   "text/screens/tutorial/tutorial-learn-to-play-j4lcaw": {
    "reason": "v9.8 play-test review: Around the World, 7 Up and the custom game room removed; Tariq and Siddiq left the intro; reworded lines; some strings now first appear in the title menu help, so their IDs moved",
