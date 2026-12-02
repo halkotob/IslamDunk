@@ -224,7 +224,7 @@ function drawSelect(g) {
   const head = s.step === 0 ? 'Choose your masjid' : s.step === 1 ? (s.mode === 'ovs' ? 'Choose your friend\u2019s masjid' : 'Choose your opponent') : 'Choose your player';
   g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `28px ${FONT}`; g.fillText(head, W / 2, 50);
   g.font = `14px ${BODY}`; g.fillStyle = IVORY;
-  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '1p': '1 player vs CPU',
+  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '2v': 'Versus: P1 picks first and P2 second; each plays his captain', '1p': '1 player vs CPU',
     oco: 'Online, same team: you play the captain, your friend the guard', ovs: 'Online, head to head: you both play captains, CPU teammates' };
   g.fillText(subs[s.mode] || '', W / 2, 74);
   const showB = s.step >= 1;
@@ -235,7 +235,7 @@ function drawSelect(g) {
   const ay = 262, lx = s.step === 1 ? 486 : ax - 14, rx = s.step === 1 ? 934 : ax + 434;
   roundButton(g, lx, ay - 12, 20, '\u2039', () => Game.selChange && Game.selChange(-1));
   roundButton(g, rx, ay - 12, 20, '\u203A', () => Game.selChange && Game.selChange(1));
-  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && s.mode === '2p') ? 'Tip off' : 'Confirm', selectOK, true);
+  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && (s.mode === '2p' || s.mode === '2v')) ? 'Tip off' : 'Confirm', selectOK, true);
   g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.fillText('\u2190 \u2192 to change, Enter to confirm, Esc to go back', W / 2, 510);
 }
 const BOX_COLS = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'DNK', 'FG', 'FT', 'TOV', 'PF'], BOX_COLS_TOUCH = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', 'TOV'];

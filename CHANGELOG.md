@@ -1,5 +1,15 @@
 # Changelog
 
+## 9.36.0: local two-player versus, the pad and keyboard together, dribble moves on the right stick
+- **2 players versus** is new in Quick Play, next to 2 players co-op. P1 picks a team, then P2 picks a team, and each
+  plays his captain with a CPU teammate.
+- **One controller and the keyboard:** in a two-player game with one pad connected, the keyboard (W A S D) is Player
+  1 and the pad is Player 2. With two pads, pad 1 and pad 2 as before. With none, P2 uses the arrow keys.
+- **Controller: dribble moves on the right stick.** With the ball, flick the right stick a way for the crossover, spin
+  or step-back that way, and click it for your signature move. Y with the left stick still works, and the right stick
+  does nothing on defense. Local play only (online games keep Y).
+- Tests were skipped for this release, at the owner's request.
+
 ## 9.35.1: King of the Court plays on, a guided tutorial, a minimal left bar
 From the second playtest.
 - **King of the Court no longer freezes after the first game.**

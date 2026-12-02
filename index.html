@@ -71,7 +71,7 @@ canvas{display:block;image-rendering:auto;outline:none;touch-action:none;-webkit
 // 2) Make passes, drives, dunks, and defensive contests communicate their intent and counterplay.
 // 3) Keep camera/impact presentation readable, accessible, and inexpensive on mobile.
 let REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const VERSION = '9.35.1';
+const VERSION = '9.36.0';
 /* =====================================================================
    ISLAM DUNK — 2v2 masjid-league arcade basketball
    Systems (in order): Config & Data · Utils · Audio · Input · Hoops/Net
@@ -546,7 +546,7 @@ function layoutTouch() { for (const b of TOUCH_BTNS) b.x = W - b.dx; }
 layoutTouch();
 const Input = {
   down: {}, pressed: {}, released: {}, taps: [], touchMode: false, btnPtr: {},
-  kb: {}, lastDev: 'kb', padAxis: [{ ax: 0, az: 0 }, { ax: 0, az: 0 }],   // v8.7.0: keys held on the keyboard itself; last device used; analog sticks (gamepad.js)
+  kb: {}, lastDev: 'kb', padAxis: [{ ax: 0, az: 0 }, { ax: 0, az: 0 }], padFlick: [null, null], padSig: [false, false],   // v8.7.0: keys held on the keyboard itself; last device used; analog sticks (gamepad.js)
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0, ax: 0, az: 0 },
   mouse: { x: -1, y: -1, on: false }, touch: null,
   init(cv) {
@@ -626,6 +626,13 @@ function humanCmd(pad, c) {
   const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
   c.mx = mx; c.mz = mz; c.turbo = has('t'); c.a = hit('a'); c.b = hit('b'); c.bHeld = has('b'); c.bRel = rel('b'); c.x = hit('x'); c.s = hit('s');
   c.passTo = null; c.alley = null; c.face = 0;
+  // v9.36: the pad's right stick, with the ball: a flick is the dribble-move button pushed that way, for this one step
+  const fl = Input.padFlick[pad], sg = Input.padSig[pad]; Input.padFlick[pad] = null; Input.padSig[pad] = false;
+  const me = (fl || sg) && typeof M !== 'undefined' && M.players && M.players.find(q => q.human === pad && !M.online);
+  if (me && ball.owner === me) {
+    if (fl) { c.x = true; c.mx = fl.x; c.mz = fl.z; }
+    else if (sg && me.state === 'free' && typeof trySignature === 'function') trySignature(me, true);
+  }
 }
 
 // ============================================================ HOOPS & NET
@@ -3180,7 +3187,7 @@ function menuNav(n, onSelect) {
 let TITLE_MENU = () => [                                  // let: v7.4 replaces the Online submenu
   { label: 'Career', act: () => { Game.screen = 'cmenu'; Game.idx = 0; Game.confirmNew = false; } },
   { label: 'Barakah Run', act: () => openBarakah() },
-  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: '2 players co-op', act: () => startSelect('2p') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
+  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: '2 players co-op', act: () => startSelect('2p') }, { label: '2 players versus', act: () => startSelect('2v') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
   { label: 'Online', sub: [{ label: 'Host: same team vs CPU', act: () => onlineEntry(0) }, { label: 'Host: head to head', act: () => onlineEntry(1) }, { label: 'Host: 1 on 1 (no CPU)', act: () => onlineEntry(2) }, { label: 'Mini games: Lightning', act: () => onlineMini('lightning') }, { label: 'Mini games: HORSE', act: () => onlineMini('horse') }, { label: 'Join with a code', act: () => onlineEntry(3) }] },
   { label: 'Options', sub: [{ label: 'Settings', act: () => { Game.screen = 'settings'; Game.idx = 0; } }, { label: 'Fun Modes', act: () => { Game.screen = 'funmodes'; Game.idx = 0; } }, { label: 'Achievements', act: () => { Game.screen = 'achievements'; Game.achPage = 0; } }, { label: 'Personal bests', act: () => { Game.screen = 'bests'; } }, { label: 'How to play', act: () => { Game.screen = 'howto'; } }, { label: 'About', act: () => { Game.screen = 'about'; } }] }
 ];
@@ -3252,7 +3259,7 @@ function selectUpdate() {
 function selectOK() {
   const s = Game.sel; SFX.blip();
   if (s.step === 0) { if (s.b === s.a) s.b = (s.a + 1) % teamCount(); s.step = 1; }
-  else if (s.step === 1) { if (s.mode === 'oco' || s.mode === 'ovs') openVenueSelect(v => { s.venue = v; Net.host(s.mode === 'oco' ? 'co' : 'vs', s); }); else if (s.mode === '2p') openVenueSelect(startMatchFromSelect); else s.step = 2; }
+  else if (s.step === 1) { if (s.mode === 'oco' || s.mode === 'ovs') openVenueSelect(v => { s.venue = v; Net.host(s.mode === 'oco' ? 'co' : 'vs', s); }); else if (s.mode === '2p' || s.mode === '2v') openVenueSelect(startMatchFromSelect); else s.step = 2; }
   else openVenueSelect(startMatchFromSelect);
 }
 function selectBack() {
@@ -3262,7 +3269,7 @@ function selectBack() {
 }
 function startMatchFromSelect(venue) {
   const s = Game.sel;
-  const humans = s.mode === '2p' ? [{ team: 0, slot: 0, pad: 0 }, { team: 0, slot: 1, pad: 1 }] : [{ team: 0, slot: s.ctrl, pad: 0 }];
+  const humans = s.mode === '2p' ? [{ team: 0, slot: 0, pad: 0 }, { team: 0, slot: 1, pad: 1 }] : s.mode === '2v' ? [{ team: 0, slot: 0, pad: 0 }, { team: 1, slot: 0, pad: 1 }] : [{ team: 0, slot: s.ctrl, pad: 0 }];   // (2v: local versus, each captain with a CPU teammate)
   Game.lastMatch = { tA: teamAt(s.a), tB: teamAt(s.b), humans, venue };
   newMatch(teamAt(s.a), teamAt(s.b), { humans, venue });
   Game.screen = 'play'; Game.paused = false; startVenueIntro(venue);
@@ -3556,7 +3563,7 @@ function drawSelect(g) {
   const head = s.step === 0 ? 'Choose your masjid' : s.step === 1 ? (s.mode === 'ovs' ? 'Choose your friend\u2019s masjid' : 'Choose your opponent') : 'Choose your player';
   g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `28px ${FONT}`; g.fillText(head, W / 2, 50);
   g.font = `14px ${BODY}`; g.fillStyle = IVORY;
-  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '1p': '1 player vs CPU',
+  const subs = { '2p': 'Co-op: P1 plays the captain, P2 the guard', '2v': 'Versus: P1 picks first and P2 second; each plays his captain', '1p': '1 player vs CPU',
     oco: 'Online, same team: you play the captain, your friend the guard', ovs: 'Online, head to head: you both play captains, CPU teammates' };
   g.fillText(subs[s.mode] || '', W / 2, 74);
   const showB = s.step >= 1;
@@ -3567,7 +3574,7 @@ function drawSelect(g) {
   const ay = 262, lx = s.step === 1 ? 486 : ax - 14, rx = s.step === 1 ? 934 : ax + 434;
   roundButton(g, lx, ay - 12, 20, '\u2039', () => Game.selChange && Game.selChange(-1));
   roundButton(g, rx, ay - 12, 20, '\u203A', () => Game.selChange && Game.selChange(1));
-  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && s.mode === '2p') ? 'Tip off' : 'Confirm', selectOK, true);
+  uiButton(g, W / 2 - 95, 446, 190, 40, s.step === 1 && (s.mode === 'oco' || s.mode === 'ovs') ? 'Get join code' : s.step === 2 || (s.step === 1 && (s.mode === '2p' || s.mode === '2v')) ? 'Tip off' : 'Confirm', selectOK, true);
   g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.fillText('\u2190 \u2192 to change, Enter to confirm, Esc to go back', W / 2, 510);
 }
 const BOX_COLS = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'DNK', 'FG', 'FT', 'TOV', 'PF'], BOX_COLS_TOUCH = ['PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', 'TOV'];
@@ -15946,7 +15953,7 @@ const TUT_STEPS = [
     setup() { tutPlace({ me: [830, 420], ball: true }); }, done: s => s.dunk },
   { title: 'Pass', text: () => tk('Tap J to pass to your partner. The pass type picks itself.', 'Tap PASS to throw it to your partner.', 'Tap X to pass to your partner. The pass type picks itself.'),
     setup() { tutPlace({ me: [760, 300], mate: [1000, 520], ball: true }); }, done: s => s.passed },
-  { title: 'Dribble moves', text: () => tk('Press H while pushing a direction: crossover, spin or step-back. Double-tap H for your signature move.', 'Tap MOVE while pushing the stick: crossover, spin or step-back.', 'Press Y while pushing the stick: crossover, spin or step-back. Double-tap Y for your signature move.'),
+  { title: 'Dribble moves', text: () => tk('Press H while pushing a direction: crossover, spin or step-back. Double-tap H for your signature move.', 'Tap MOVE while pushing the stick: crossover, spin or step-back.', 'Flick the right stick a way: crossover, spin or step-back. Click the right stick for your signature move. (Y with the left stick works too.)'),
     setup() { tutPlace({ me: [700, 350], opp: [790, 350], ball: true }); }, done: s => s.moved },
   { title: 'Defend', text: () => tk('Hold H (or L) on defense: you guard your man, staying between him and the rim. Stay with him.', 'Hold DEFEND on defense: you guard your man, between him and the rim. Stay with him.', 'Hold Y on defense: you guard your man, staying between him and the rim. Stay with him.'),
     setup() { tutPlace({ me: [980, 350], opp: [760, 330], oppBall: true }); }, done: s => s.guard > 2, drive: true },
@@ -19308,9 +19315,12 @@ function dlCmd(q) {
 //   B (east), RT, RB    Turbo: hold to sprint (Shift)  menus: B backs out (Esc)
 //   LB                  Interact: talk, use, enter the musalla (E)
 //   Start / Menu        Pause (Esc)                    View / Select    on-screen picker (any tap target)
+//   Right stick         with the ball: flick a direction for a dribble move (crossover, spin, step-back); click it
+//                       for your signature move (v9.36)
 //
-// First pad = P1, second = P2, in connection order, when a match has two local players; otherwise every pad
-// controls P1 (one human, the online guest, menus). The keyboard keeps working at the same time.
+// First pad = P1, second = P2, in connection order, when a match has two local players; with only one pad, the
+// keyboard is P1 and the pad P2 (v9.36). Otherwise every pad controls P1 (one human, the online guest, menus).
+// The keyboard keeps working at the same time.
 SETTINGS.vibration = true;
 (() => { try { if (localStorage.getItem('islamdunk.vibration') === '0') SETTINGS.vibration = false; } catch (e) {} })();
 const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -19321,7 +19331,7 @@ const PAD_KEYS = [
 ];
 const PAD_PICKER_SCREENS = ['namekeys', 'joincode'];     // text entry: the on-screen letters, picked with the pad
 const Pad = {
-  order: [], prevKeys: {}, prevBtn: {}, rep: {}, seen: false, cursor: { on: false, i: -1, auto: false }, slots: [null, null], lost: [],
+  order: [], prevKeys: {}, prevBtn: {}, rep: {}, rs: {}, seen: false, cursor: { on: false, i: -1, auto: false }, slots: [null, null], lost: [],
   init() {
     addEventListener('gamepadconnected', e => this.connect(e.gamepad));
     addEventListener('gamepaddisconnected', e => { const g = e.gamepad; if (g) this.order = this.order.filter(i => i !== g.index); });
@@ -19351,8 +19361,10 @@ const Pad = {
     // connected = Player 1", so when pad 1 dropped, pad 2 slid into Player 1.)
     const liveIdx = pads.map(g => g.index), inMatch = !!(M.players && M.players.some(p => p.human === 1)) && !Net.role;
     if (!inMatch) this.slots = [null, null];
-    if (two) for (const g of pads) if (!this.slots.includes(g.index)) { const s = this.slots.findIndex(v => v == null || !liveIdx.includes(v)); if (s >= 0) this.slots[s] = g.index; }
-    const lostNow = inMatch ? [0, 1].filter(s => this.slots[s] != null && !liveIdx.includes(this.slots[s])) : [];
+    // v9.36: one pad and the keyboard: the keyboard (W A S D) is Player 1 and the pad Player 2. Two pads: pad 1 and pad 2.
+    if (two && pads.length === 1 && this.slots[0] == null && this.slots[1] == null) this.slots[0] = 'kb';
+    if (two) for (const g of pads) if (!this.slots.includes(g.index)) { const s = this.slots.findIndex(v => v == null || (v !== 'kb' && !liveIdx.includes(v))); if (s >= 0) this.slots[s] = g.index; }
+    const lostNow = inMatch ? [0, 1].filter(s => this.slots[s] != null && this.slots[s] !== 'kb' && !liveIdx.includes(this.slots[s])) : [];
     if (lostNow.length > this.lost.length && playing && !M.online) { Game.paused = true; Game.idx = 0; }
     this.lost = lostNow;
     const edges = [];                                    // menu-direction presses from sticks (with repeat)
@@ -19373,6 +19385,10 @@ const Pad = {
       if (playing) { if (b(PB.B) || b(PB.RB) || b(PB.RT)) want[K.turbo] = true; }
       else if (b(PB.B)) want.Escape = true;
       if (st.m > axes[slot].m) axes[slot] = { ax: st.x, az: st.z, m: st.m };
+      // v9.36: the right stick: a flick out from the middle is a dribble move that way; clicking it is the signature move
+      { const rx = +(g.axes && g.axes[2]) || 0, rz = +(g.axes && g.axes[3]) || 0, rm = Math.hypot(rx, rz), R = this.rs[g.index] || (this.rs[g.index] = { out: false });
+        if (!R.out && rm > 0.7) { R.out = true; if (playing) Input.padFlick[slot] = { x: rx / rm, z: rz / rm }; } else if (R.out && rm < 0.35) R.out = false;
+        if (edge(11) && playing) Input.padSig[slot] = true; }
       if (!playing) edges.push([g.index, st, slot]);
     });
     if (active) { Input.lastDev = 'pad'; this.seen = true; }

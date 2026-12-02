@@ -16,7 +16,7 @@ function layoutTouch() { for (const b of TOUCH_BTNS) b.x = W - b.dx; }
 layoutTouch();
 const Input = {
   down: {}, pressed: {}, released: {}, taps: [], touchMode: false, btnPtr: {},
-  kb: {}, lastDev: 'kb', padAxis: [{ ax: 0, az: 0 }, { ax: 0, az: 0 }],   // v8.7.0: keys held on the keyboard itself; last device used; analog sticks (gamepad.js)
+  kb: {}, lastDev: 'kb', padAxis: [{ ax: 0, az: 0 }, { ax: 0, az: 0 }], padFlick: [null, null], padSig: [false, false],   // v8.7.0: keys held on the keyboard itself; last device used; analog sticks (gamepad.js)
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0, ax: 0, az: 0 },
   mouse: { x: -1, y: -1, on: false }, touch: null,
   init(cv) {
@@ -96,5 +96,12 @@ function humanCmd(pad, c) {
   const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
   c.mx = mx; c.mz = mz; c.turbo = has('t'); c.a = hit('a'); c.b = hit('b'); c.bHeld = has('b'); c.bRel = rel('b'); c.x = hit('x'); c.s = hit('s');
   c.passTo = null; c.alley = null; c.face = 0;
+  // v9.36: the pad's right stick, with the ball: a flick is the dribble-move button pushed that way, for this one step
+  const fl = Input.padFlick[pad], sg = Input.padSig[pad]; Input.padFlick[pad] = null; Input.padSig[pad] = false;
+  const me = (fl || sg) && typeof M !== 'undefined' && M.players && M.players.find(q => q.human === pad && !M.online);
+  if (me && ball.owner === me) {
+    if (fl) { c.x = true; c.mx = fl.x; c.mz = fl.z; }
+    else if (sg && me.state === 'free' && typeof trySignature === 'function') trySignature(me, true);
+  }
 }
 

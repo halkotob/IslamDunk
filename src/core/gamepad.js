@@ -9,9 +9,12 @@
 //   B (east), RT, RB    Turbo: hold to sprint (Shift)  menus: B backs out (Esc)
 //   LB                  Interact: talk, use, enter the musalla (E)
 //   Start / Menu        Pause (Esc)                    View / Select    on-screen picker (any tap target)
+//   Right stick         with the ball: flick a direction for a dribble move (crossover, spin, step-back); click it
+//                       for your signature move (v9.36)
 //
-// First pad = P1, second = P2, in connection order, when a match has two local players; otherwise every pad
-// controls P1 (one human, the online guest, menus). The keyboard keeps working at the same time.
+// First pad = P1, second = P2, in connection order, when a match has two local players; with only one pad, the
+// keyboard is P1 and the pad P2 (v9.36). Otherwise every pad controls P1 (one human, the online guest, menus).
+// The keyboard keeps working at the same time.
 SETTINGS.vibration = true;
 (() => { try { if (localStorage.getItem('islamdunk.vibration') === '0') SETTINGS.vibration = false; } catch (e) {} })();
 const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -22,7 +25,7 @@ const PAD_KEYS = [
 ];
 const PAD_PICKER_SCREENS = ['namekeys', 'joincode'];     // text entry: the on-screen letters, picked with the pad
 const Pad = {
-  order: [], prevKeys: {}, prevBtn: {}, rep: {}, seen: false, cursor: { on: false, i: -1, auto: false }, slots: [null, null], lost: [],
+  order: [], prevKeys: {}, prevBtn: {}, rep: {}, rs: {}, seen: false, cursor: { on: false, i: -1, auto: false }, slots: [null, null], lost: [],
   init() {
     addEventListener('gamepadconnected', e => this.connect(e.gamepad));
     addEventListener('gamepaddisconnected', e => { const g = e.gamepad; if (g) this.order = this.order.filter(i => i !== g.index); });
@@ -52,8 +55,10 @@ const Pad = {
     // connected = Player 1", so when pad 1 dropped, pad 2 slid into Player 1.)
     const liveIdx = pads.map(g => g.index), inMatch = !!(M.players && M.players.some(p => p.human === 1)) && !Net.role;
     if (!inMatch) this.slots = [null, null];
-    if (two) for (const g of pads) if (!this.slots.includes(g.index)) { const s = this.slots.findIndex(v => v == null || !liveIdx.includes(v)); if (s >= 0) this.slots[s] = g.index; }
-    const lostNow = inMatch ? [0, 1].filter(s => this.slots[s] != null && !liveIdx.includes(this.slots[s])) : [];
+    // v9.36: one pad and the keyboard: the keyboard (W A S D) is Player 1 and the pad Player 2. Two pads: pad 1 and pad 2.
+    if (two && pads.length === 1 && this.slots[0] == null && this.slots[1] == null) this.slots[0] = 'kb';
+    if (two) for (const g of pads) if (!this.slots.includes(g.index)) { const s = this.slots.findIndex(v => v == null || (v !== 'kb' && !liveIdx.includes(v))); if (s >= 0) this.slots[s] = g.index; }
+    const lostNow = inMatch ? [0, 1].filter(s => this.slots[s] != null && this.slots[s] !== 'kb' && !liveIdx.includes(this.slots[s])) : [];
     if (lostNow.length > this.lost.length && playing && !M.online) { Game.paused = true; Game.idx = 0; }
     this.lost = lostNow;
     const edges = [];                                    // menu-direction presses from sticks (with repeat)
@@ -74,6 +79,10 @@ const Pad = {
       if (playing) { if (b(PB.B) || b(PB.RB) || b(PB.RT)) want[K.turbo] = true; }
       else if (b(PB.B)) want.Escape = true;
       if (st.m > axes[slot].m) axes[slot] = { ax: st.x, az: st.z, m: st.m };
+      // v9.36: the right stick: a flick out from the middle is a dribble move that way; clicking it is the signature move
+      { const rx = +(g.axes && g.axes[2]) || 0, rz = +(g.axes && g.axes[3]) || 0, rm = Math.hypot(rx, rz), R = this.rs[g.index] || (this.rs[g.index] = { out: false });
+        if (!R.out && rm > 0.7) { R.out = true; if (playing) Input.padFlick[slot] = { x: rx / rm, z: rz / rm }; } else if (R.out && rm < 0.35) R.out = false;
+        if (edge(11) && playing) Input.padSig[slot] = true; }
       if (!playing) edges.push([g.index, st, slot]);
     });
     if (active) { Input.lastDev = 'pad'; this.seen = true; }
