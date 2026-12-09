@@ -157,6 +157,7 @@
     "online/v930-rb-kotc.js",
     "screens/shot-chart.js",
     "screens/replays.js",
+    "core/steam-link.js",
     "boot.js"
   ]
 }

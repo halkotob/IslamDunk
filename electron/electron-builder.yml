@@ -10,9 +10,16 @@ files:
   - package.json
   - electron/main.cjs
   - electron/preload.cjs
+  - electron/steam.cjs
+  - electron/steam-config.json
   - dist/electron/**
   - assets/icons/**
 asar: true
+# steamworks.js loads a native module next to Valve's steam_api library: both must be real files, outside the archive
+asarUnpack:
+  - node_modules/steamworks.js/**
+# each OS keeps only its own Steam binaries (electron/after-pack.cjs)
+afterPack: electron/after-pack.cjs
 icon: assets/icons/icon-512.png
 win:
   target: nsis

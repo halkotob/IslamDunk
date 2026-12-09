@@ -199,7 +199,7 @@ for(const a of [
   {id:'barakah_combo',name:'Better Together',desc:'Combine 3 different run upgrades'},
   {id:'barakah_focus',name:'Pure Focus',desc:'Combine Quiet Focus with Pure Reward'},
   {id:'weekly_goal',name:'Weekly Regular',desc:'Complete the Weekly Hot Spot Challenge'}
-]){a.icon='trophy';ACHIEVEMENTS.push(a);ACH_BY_ID[a.id]=a;}
+]){a.icon='trophy';a.api='ACH_'+a.id.toUpperCase();ACHIEVEMENTS.push(a);ACH_BY_ID[a.id]=a;}   // (v9.37.0: Steam API names, ACH_BARAKAH_1 ...)
 {
   const originalNewMatch=newMatch;
   newMatch=function(a,b,opts={}){M.barakah=false;if(!opts.barakah)Run.active=false;return originalNewMatch(a,b,opts);};

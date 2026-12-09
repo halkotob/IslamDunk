@@ -80,6 +80,8 @@ jobs:
       - run: npm run build:steam
       - run: npm run check:steam
       - run: rm -f release/steam/full/linux-unpacked/chrome-sandbox && xvfb-run -a node tests/electron.mjs --packaged release/steam/full/linux-unpacked
+      # Steam in the app without a Steam client: off with no App ID; with App ID 480 the native module loads and init fails quietly
+      - run: xvfb-run -a node tests/steam-desktop.mjs --packaged release/steam/full/linux-unpacked
   summary:
     needs: full
     if: always()

@@ -68,6 +68,17 @@ changes.
 client (tested here), and with Steam running and App ID 480 an achievement unlocks (tested on the owner's computer,
 steps written down for it).
 
+Built (9 Dec): `electron/steam.cjs` (steamworks.js 0.4.0, pinned; unpacked from the app archive, each OS keeps only
+its own binaries: `electron/after-pack.cjs`, +3 MB) and `src/core/steam-link.js` (unlocks by API name, and once at
+start everything already earned). The Game menu shows "Steam: connected (app N)". Five Barakah Run achievements and
+the weekly one had no API name: now `ACH_BARAKAH_1`... and `ACH_WEEKLY_GOAL` (the `steam-ach` test keeps all 50
+named). `npm run steam:achievements` writes the CSV and the 100 icons Steamworks needs. Steam Cloud: Auto-Cloud on the
+save file (settings in `steam/README.md`).
+Tested here: the packaged Linux app and `electron .` with no App ID (off) and with 480 and no Steam client (the native
+module loads; Steam's own init fails; the game runs, no errors): `tests/steam-desktop.mjs`, in CI. **Left for the
+owner's computer:** the Windows native module loading, and "Steam: connected (app 480)" with Steam running
+(`steam/README.md`, "Testing with Steam").
+
 ### 3. The demo
 
 A demo build (`--mode` flag, one code base): the S10 content, everything else shown as "In the full game" with a store

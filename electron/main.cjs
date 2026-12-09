@@ -6,10 +6,12 @@
 //   localStorage stays as the in-page store and the web build's only store.
 // - Security: context isolation, sandboxed renderer, no Node in the page, external links open in the
 //   system browser, no in-app navigation away from the game.
-// Steamworks (achievements, cloud saves) is intentionally not wired yet.
+// - Steam (electron/steam.cjs): achievements and the overlay when started with a Steam App ID and Steam running;
+//   off otherwise. Cloud saves: Steam Auto-Cloud on the save folder (steam/README.md).
 const { app, BrowserWindow, Menu, ipcMain, shell, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { steamStart, steamIpc, steamInfo } = require('./steam.cjs');
 
 const DEV_URL = process.env.ISLAMDUNK_DEV_URL || '';              // set by `npm run electron:dev`
 const RENDERER = path.join(__dirname, '..', 'dist', 'electron', 'index.html');
@@ -20,6 +22,8 @@ app.setName('Islam Dunk');
 if (process.env.ISLAMDUNK_USER_DATA) app.setPath('userData', process.env.ISLAMDUNK_USER_DATA);   // tests: isolated save folder
 const QUERY = process.env.ISLAMDUNK_QUERY || '';                                                 // tests: e.g. net=loop
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+steamStart(app);                                                     // (before ready: the overlay sets command-line switches)
+steamIpc(ipcMain);
 
 // ------------------------------------------------------------------ save file store
 const Store = {
@@ -80,6 +84,7 @@ function buildMenu(win) {
       { label: 'Toggle Fullscreen', accelerator: process.platform === 'darwin' ? 'Ctrl+Cmd+F' : 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
       { type: 'separator' },
       { label: 'Open Save Folder', click: () => shell.openPath(Store.dir) },
+      { label: steamInfo().on ? `Steam: connected (app ${steamInfo().appId})` : 'Steam: not connected', enabled: false },   // (shows the Steam link is working)
       { type: 'separator' },
       { role: 'quit' },
     ] },
