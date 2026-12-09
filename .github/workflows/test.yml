@@ -64,6 +64,22 @@ jobs:
           name: test-output-${{ strategy.job-index }}
           path: tests/output/
           if-no-files-found: ignore
+  # (docs/plans/steam.md, step 1) the Steam app folders for Windows and Linux, the SteamPipe scripts checked
+  # (placeholder IDs until the app is approved), and the Steam Linux folder played through as Steam starts it
+  steam:
+    name: steam build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:steam
+      - run: npm run check:steam
+      - run: rm -f release/steam/full/linux-unpacked/chrome-sandbox && xvfb-run -a node tests/electron.mjs --packaged release/steam/full/linux-unpacked
   summary:
     needs: full
     if: always()

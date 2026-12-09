@@ -1,0 +1,114 @@
+# Plan: Islam Dunk on Steam (Early Access, a free demo, owners-only online)
+
+The desktop app (Electron, `electron/`) already runs the whole game: saves to a file, gamepad, online play, and the
+packaged Linux app passes `tests/electron.mjs --packaged`. Achievements carry Steam API names
+(`src/data/achievements.js`). The November readiness review (`docs/IMPROVEMENTS.md`, ST1-ST7) listed what's missing.
+This plan takes the game to an **Early Access** release on Steam with a **free demo**, while the game keeps changing:
+every step leaves the web, phone and desktop builds working.
+
+## Decisions (owner, 8-9 Dec 2026)
+
+| # | Question | Decision |
+|---|---|---|
+| S1 | Platforms | **Windows and Linux** at launch (Linux runs natively on Steam Deck). macOS later (needs Apple's Developer Program to sign and notarize). |
+| S2 | Release type | **Early Access**: the game keeps growing after launch. |
+| S3 | Price | A **free demo** and a **paid full version**. The price is the owner's, set in Steamworks. |
+| S4 | Steam features at launch | **Achievements and Steam Cloud saves** (`steamworks.js`, inert when not started by Steam). Friend invites later. |
+| S5 | Who plays online | **Only people who own the game**, and **cross-platform** if it can be done: Steam players with players who bought it on other official stores. The demo has no online play. |
+| S6 | Steam Deck | Aim for **Deck Verified**: fill 16:10, text readable at 1280×800, everything by controller, a steady frame rate at the defaults. |
+| S7 | AI disclosure | Honest: the team's ideas and design; the code, the drawn art, the text (story, dialogue, trivia) made with AI ("pre-generated"); sounds made by code; nothing generated while the game runs. The owner checks the wording. |
+| S8 | Partner account | Created by the owner, waiting on Valve's approval (8 Dec). Until the App IDs exist, Steam code is tested against Valve's public test app (Spacewar, 480) and the build scripts carry placeholder IDs. |
+| S9 | The web version | **Locked**: no free public web game. Demos only on the official stores. GitHub Pages gets a page that links to the stores, and the repo goes private. Done when the owner says (suggested: the day the Coming Soon page goes public). |
+| S10 | The demo's content | Tutorial, Quick Play against the CPU (a few teams), career Chapter 0, one mini game. No online, no local multiplayer. May change. |
+| S11 | Demo progress | Carries into the full game on the same computer (the same save file format). |
+| S12 | Store art | Samples first, drawn from the game's own code; the owner approves before the full kit. |
+| S13 | Timing | As soon as possible: the Coming Soon page as soon as the page and art are approved (it must be public 2 weeks before release); the release date once the build passes review. |
+
+### How owners-only cross-platform online works (S5)
+
+Today's online play (lobby code, direct link, the relay Worker, Firebase) already works between desktop, phone and
+browser builds, so it stays the one network. Ownership is checked on top of it:
+1. The Steam app asks Steam for a Web API ticket (`steamworks.js` `auth.getAuthTicketForWebApi`).
+2. The relay Worker (`worker/ice`) checks it with Steam's Web API (publisher key as a Worker secret) and that the
+   account owns the full app, then returns a **pass**: signed by the Worker (Ed25519), naming the store, an account
+   id and an expiry of a few hours.
+3. Hosting and joining need a pass: the host checks the guest's pass signature with the Worker's public key (in the
+   game) before handing over a player, and the guest checks the host's. The Worker also gives TURN credentials only
+   with a pass.
+4. Each other store plugs in its own check at step 2 (Google Play: Play Integrity / licensing; itch.io: its download
+   keys API) and gets the same kind of pass.
+A modified client can always lie to its own peer; the pass stops the ordinary case (a demo, a copied build, the old
+web page) and is enough for a two-player game with no ranked play.
+
+## Steps
+
+### 1. The Steam builds
+
+`npm run build:steam` makes the unpacked app folders Steam installs (not installers), for Windows and Linux, plus the
+SteamPipe scripts (app and depot `.vdf`, placeholder App IDs, no logins) checked by the steam-publish skill's
+`check_steam_build.py --strict`, which also runs in CI (ST5, ST7). (The demo's two folders join in step 3.)
+
+**Done when** the folders build from a clean checkout, the Steam Linux folder passes `tests/electron.mjs --packaged`
+as Steam starts it, the Windows folder has `Islam Dunk.exe`, and the checker passes on the scripts.
+
+Done (9 Dec): `release/steam/full/win-unpacked` (74 files, 326 MB) and `linux-unpacked` (74 files, 287 MB), both
+built on Linux; the checker: 0 errors, 0 warnings (a Preview build until the IDs are real); the Linux folder without
+`chrome-sandbox`, started with `--no-sandbox` as the Steam launch option will, passes every desktop check (a match, a
+career, the save file across a relaunch, gamepad, fullscreen, online between two windows). CI: the `steam build`
+job. The steps once the App IDs arrive: `steam/README.md`.
+
+### 2. Steamworks in the desktop app
+
+`steamworks.js` in the main process, behind the preload bridge: started only when the app is launched by Steam (a
+`steam_appid.txt` only in development); achievements mirrored from `Ach.unlock` by their `api` names; the save file
+in Steam Cloud (Auto-Cloud on the save folder, configured in Steamworks); the overlay enabled. Without Steam nothing
+changes.
+
+**Done when** the native module loads in the packaged app on Windows and Linux, the game runs normally with no Steam
+client (tested here), and with Steam running and App ID 480 an achievement unlocks (tested on the owner's computer,
+steps written down for it).
+
+### 3. The demo
+
+A demo build (`--mode` flag, one code base): the S10 content, everything else shown as "In the full game" with a store
+link, no online. Its save file is read by the full game on the same computer (S11).
+
+**Done when** a test plays the demo's content, finds the rest locked, and the full build starts with the demo's
+progress.
+
+### 4. Owners-only online (S5)
+
+The Worker's `/pass` endpoint (Steam ticket check, signed passes), the game's pass on host and join, TURN only with a
+pass. Tests with a fake Steam Web API.
+
+**Done when** two Steam builds with passes play online, a build without a pass (the demo, the old web page) is turned
+away with a clear message, and the online tests still pass.
+
+### 5. Steam Deck
+
+16:10 fills the screen (UX2), text at least 9 px at 1280×800, every screen by controller (the census already checks
+the pad), the default frame rate checked at 1280×800.
+
+**Done when** a 1280×800 census passes with no small text and no black bars, and the frame rate holds at the defaults.
+
+### 6. The store kit
+
+Samples first (S12): the capsules in Valve's sizes, drawn from the game's code, for the owner's choice. Then the full
+kit: every capsule, the library art, screenshots, a trailer from the highlight recorder, the description, the tags,
+the Early Access questions, the content survey draft (S7).
+
+**Done when** the owner approves the kit and it's in `docs/steam/store/`.
+
+### 7. Lock the web version (S9)
+
+When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo
+private; the Worker's allowed origins drop the old page.
+
+**Done when** the Pages address shows the store page, and the game can't be played from it.
+
+### 8. Upload, review, release (needs the App IDs)
+
+App IDs into the scripts, depots and launch options, a password-protected beta branch, then the store review and the
+build review, then Release (by hand). Mostly the owner's clicks in Steamworks: a checklist in `docs/steam/release.md`.
+
+**Done when** the game is out in Early Access.

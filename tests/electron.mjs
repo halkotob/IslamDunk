@@ -1,6 +1,7 @@
 // Desktop (Electron) smoke + playthrough test.
 //   npm run test:electron            (needs a display; on a headless Linux box: xvfb-run -a npm run test:electron)
 //   node tests/electron.mjs --packaged   test the unpacked app from `npm run build:electron` instead of `electron .`
+//   node tests/electron.mjs --packaged release/steam/full/linux-unpacked   the Steam build, as Steam starts it (no chrome-sandbox: --no-sandbox)
 //
 // Checks: window + menu, save bridge present, a full CPU match, real-time play rendering, a 3-match career,
 // the save FILE being written, a relaunch restoring progress from the file alone (Electron's own
@@ -14,6 +15,8 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const PACKAGED = process.argv.includes('--packaged');
+// --packaged [folder]: the unpacked Linux app to test (default release/linux-unpacked; the Steam build: release/steam/full/linux-unpacked)
+const PKG_DIR = (() => { const i = process.argv.indexOf('--packaged'), v = i > 0 ? process.argv[i + 1] : null; return path.resolve(ROOT, v && !v.startsWith('--') ? v : 'release/linux-unpacked'); })();
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'islamdunk-e2e-'));
 const saveFile = path.join(userData, 'saves', 'islamdunk-save.json');
 const extra = typeof process.getuid === 'function' && process.getuid() === 0 ? ['--no-sandbox'] : [];
@@ -25,7 +28,7 @@ async function launch(query = '') {
   const env = { ...process.env, ISLAMDUNK_USER_DATA: userData, ISLAMDUNK_QUERY: query };
   delete env.ISLAMDUNK_DEV_URL;
   const opts = PACKAGED
-    ? { executablePath: path.join(ROOT, 'release/linux-unpacked/islam-dunk'), args: extra, env }
+    ? { executablePath: path.join(PKG_DIR, 'islam-dunk'), args: fs.existsSync(path.join(PKG_DIR, 'chrome-sandbox')) ? extra : ['--no-sandbox'], env }
     : { args: [ROOT, ...extra], env, cwd: ROOT };
   const app = await electron.launch(opts);
   const win = await app.firstWindow();
