@@ -99,6 +99,11 @@ the Early Access questions, the content survey draft (S7).
 
 **Done when** the owner approves the kit and it's in `docs/steam/store/`.
 
+Samples (9 Dec): `npm run steam:art` (`tools/steam-art.mjs`) draws every capsule and library image in Valve's sizes
+from a seeded CPU game's dunk and the game's logo, in two looks (A: the dunk full-bleed with the logo over a dark
+edge; B: the green brand tile with the dunk framed), plus a contact sheet, into `release/steam/art/` (outside git
+until approved). The content survey's AI answers: draft in `docs/steam/content-survey.md`.
+
 ### 7. Lock the web version (S9)
 
 When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo
