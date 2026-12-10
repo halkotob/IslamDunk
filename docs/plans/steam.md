@@ -20,7 +20,7 @@ every step leaves the web, phone and desktop builds working.
 | S8 | Partner account | Created by the owner, waiting on Valve's approval (8 Dec). Until the App IDs exist, Steam code is tested against Valve's public test app (Spacewar, 480) and the build scripts carry placeholder IDs. |
 | S9 | The web version | **Locked**: no free public web game. Demos only on the official stores. GitHub Pages gets a page that links to the stores, and the repo goes private. Done when the owner says (suggested: the day the Coming Soon page goes public). |
 | S10 | The demo's content | Tutorial, Quick Play against the CPU (a few teams), career Chapter 0, one mini game. No online, no local multiplayer. May change. |
-| S11 | Demo progress | Carries into the full game on the same computer (the same save file format). |
+| S11 | Demo progress | Carries into the full game on the same computer. (Review, 10 Dec: the demo keeps its own save file, outside Steam Cloud; the full game's first start with no save of its own begins with the demo's.) |
 | S12 | Store art | Samples first, drawn from the game's own code; the owner approves before the full kit. |
 | S13 | Timing | As soon as possible: the Coming Soon page as soon as the page and art are approved (it must be public 2 weeks before release); the release date once the build passes review. |
 
@@ -93,7 +93,7 @@ the full game (the store page: the Steam overlay with Steam on, else the browser
 (Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam); Lightning is the mini game; reaching Chapter 1 ends on "That's the demo's
 story" at the title. FREE DEMO under the logo. The demo's Steam build: `release/steam/demo/` (`Islam Dunk Demo.exe`,
 `islam-dunk-demo`), its scripts `app_build_demo.vdf` (placeholder IDs 2000-2002, checked). Both editions keep the app
-name "Islam Dunk", so they share one save folder (S11). Tests: `steam-demo` (the bot plays Chapter 0 in the demo to
+name "Islam Dunk", so they share one save folder (S11); each has its own file (review, below). Tests: `steam-demo` (the bot plays Chapter 0 in the demo to
 the card; the locks; 4 teams; Lightning; the tutorial) and `tests/steam-desktop.mjs` (the demo app's title, edition
 and locks, then the full app with the demo's achievement and career). The demo carries the full game's code behind
 a menu lock (the game is one script); a player who edits the files could reach the rest.
@@ -152,3 +152,29 @@ App IDs into the scripts, depots and launch options, a password-protected beta b
 build review, then Release (by hand). Mostly the owner's clicks in Steamworks: a checklist in `docs/steam/release.md`.
 
 **Done when** the game is out in Early Access.
+
+## Review (10 Dec), with the skills
+
+Each piece was checked by an agent working from the skill that fits it: steam-publish (the builds, scripts, README
+and plan), save-systems (saves, the demo, Steam Cloud), game-ui-ux and input-systems (the demo's UI, the menus, the
+Deck), security-review (the Steam bridge in the desktop app), and code-review over the branch. Fixed:
+- **The demo and Steam Cloud:** both editions wrote the one save file Steam Cloud syncs for the full game, so a demo
+  left open could overwrite newer cloud progress. The demo now keeps `islamdunk-demo-save.json` (never synced); the
+  full game's first start with no save of its own begins with the demo's.
+- **Start-up:** the copy that lost the single-instance lock, or that Steam was relaunching, carried on starting (a
+  window that flashed, or no game at all). It now stops before anything else. Starting one edition while the other is
+  open says so.
+- **Steam only in Steam builds:** the config's App ID (and the relaunch through Steam) is used only by builds made by
+  `npm run build:steam`; another store's desktop build never relaunches through Steam.
+- **The Linux sandbox:** `FileExclusion "chrome-sandbox"` never matched (the path is relative to the content root):
+  now `linux-unpacked/chrome-sandbox`. And `--no-sandbox` is no longer a launch argument: Chromium falls back to its
+  user-namespace sandbox, and the app switches the sandbox off itself only where there's none (to check on a Deck).
+- **The demo can't be unlocked** by `ISLAMDUNK_EDITION` in a packaged app.
+- **The save backup** copies only a good file (a damaged one is kept as `.broken`); the last writes on quit are
+  flushed at once.
+- **The README** gained the store package (not only Developer Comp), the demo's own Preview line, review and release,
+  Steam Cloud as one root path plus a Linux override and enabling it for all users, the Linux runtime, the beta
+  password first, and Valve's waits in order.
+- **Store art:** no tagline on the capsules (the logo only). The content survey's other sections are drafted.
+Left as follow-ups (docs/IMPROVEMENTS.md, ST8-ST11).
+

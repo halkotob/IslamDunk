@@ -3,16 +3,18 @@
 // Steam store and library art drawn by the game's own code (docs/plans/steam.md, step 6): a real dunk from a seeded
 // CPU game, framed by the replay camera (playDraw), with the game's logo (drawLogoMark). Valve's sizes (Steamworks
 // "Store graphical assets" and "Library assets"):
-//   header 920x430, small 462x174, main 1232x706, vertical 748x896, library capsule 600x900, library header 920x430,
+//   header 920x430, small 462x174, main 1232x706, vertical 748x896, library capsule 600x900 (the library header
+//   920x430 falls back to the store header when it isn't set),
 //   library hero 3840x1240 (no text: Steam lays the logo over it), library logo 1280 wide or 720 tall (transparent)
-// Two looks for the capsules: A "action" (the dunk, the logo over a dark edge) and B "brand" (the green tile, the
+// No text on any capsule but the game's logo (no tagline: Valve's asset rules). Two looks for the capsules: A "action" (the dunk, the logo over a dark edge) and B "brand" (the green tile, the
 // emblem, two players). Also writes contact-sheet.png with everything side by side. Needs Google Fonts (Lilita One).
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(ROOT, arg('--out', 'release/steam/art')), SEED = +arg('--seed', 7);
 const PAGE = path.join(ROOT, 'dist/web/index.html');
@@ -70,16 +72,16 @@ const files = await p.evaluate(async () => {
   };
   const out = {}, put = (name, w, h, fn) => { const c = makeCanvas(w, h), g = c.getContext('2d'); fn(g, w, h); out[name] = c.toDataURL('image/png'); };
   // A: the action
-  put('header_A_920x430', 920, 430, (g, w, h) => { cover(g, w, h, 0.68, 0.45, 1.35); shade(g, w, h, 'left'); logo(g, 235, 70, 0.95, true); });
-  put('main_A_1232x706', 1232, 706, (g, w, h) => { cover(g, w, h, 0.7, 0.45, 1.35); shade(g, w, h, 'left'); logo(g, 320, 120, 1.3, true); });
+  put('header_A_920x430', 920, 430, (g, w, h) => { cover(g, w, h, 0.68, 0.45, 1.35); shade(g, w, h, 'left'); logo(g, 235, 70, 0.95); });
+  put('main_A_1232x706', 1232, 706, (g, w, h) => { cover(g, w, h, 0.7, 0.45, 1.35); shade(g, w, h, 'left'); logo(g, 320, 120, 1.3); });
   put('small_A_462x174', 462, 174, (g, w, h) => { cover(g, w, h, 0.5, 0.4, 1.3); g.fillStyle = 'rgba(4,10,16,0.55)'; g.fillRect(0, 0, w, h); logo(g, w / 2, -4, 0.98); });
-  put('vertical_A_748x896', 748, 896, (g, w, h) => { cover(g, w, h, 0.5, 0.33, 1.5); shade(g, w, h, 'bottom'); logo(g, w / 2, h - 300, 1.4, true); });
-  put('library_capsule_A_600x900', 600, 900, (g, w, h) => { cover(g, w, h, 0.5, 0.33, 1.6); shade(g, w, h, 'bottom'); logo(g, w / 2, h - 270, 1.2, true); });
+  put('vertical_A_748x896', 748, 896, (g, w, h) => { cover(g, w, h, 0.5, 0.33, 1.5); shade(g, w, h, 'bottom'); logo(g, w / 2, h - 300, 1.4); });
+  put('library_capsule_A_600x900', 600, 900, (g, w, h) => { cover(g, w, h, 0.5, 0.33, 1.6); shade(g, w, h, 'bottom'); logo(g, w / 2, h - 270, 1.2); });
   // B: the brand
-  put('header_B_920x430', 920, 430, (g, w, h) => { brandBg(g, w, h); framed(g, 500, 60, 380, 310, 2.2); logo(g, 250, 70, 0.9, true); });
-  put('main_B_1232x706', 1232, 706, (g, w, h) => { brandBg(g, w, h); framed(g, 660, 110, 520, 486, 2.0); logo(g, 330, 140, 1.25, true); });
+  put('header_B_920x430', 920, 430, (g, w, h) => { brandBg(g, w, h); framed(g, 500, 60, 380, 310, 2.2); logo(g, 250, 70, 0.9); });
+  put('main_B_1232x706', 1232, 706, (g, w, h) => { brandBg(g, w, h); framed(g, 660, 110, 520, 486, 2.0); logo(g, 330, 140, 1.25); });
   put('small_B_462x174', 462, 174, (g, w, h) => { brandBg(g, w, h); logo(g, w / 2, -4, 0.98); });
-  put('vertical_B_748x896', 748, 896, (g, w, h) => { brandBg(g, w, h); logo(g, w / 2, 50, 1.4, true); framed(g, 74, 410, 600, 420, 2.0); });
+  put('vertical_B_748x896', 748, 896, (g, w, h) => { brandBg(g, w, h); logo(g, w / 2, 50, 1.4); framed(g, 74, 410, 600, 420, 2.0); });
   // the library: the hero has no text (Steam lays the logo over it); the logo alone on transparency
   put('library_hero_3840x1240', 3840, 1240, (g, w, h) => cover(g, w, h, 0.62, 0.45, 1.15));
   put('library_logo_1280x720', 1280, 720, (g, w, h) => logo(g, w / 2, 120, 2.4, false));

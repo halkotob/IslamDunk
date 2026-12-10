@@ -6,7 +6,8 @@
 //    an achievement doesn't throw, and the page has no errors.
 // 3. (packaged, when release/steam/demo/linux-unpacked exists) the demo edition: its window is "Islam Dunk Demo", the
 //    page knows it's the demo (DEMO, the menu's locks), and what it earns (an achievement, a career) is there when the
-//    full game then starts on the same computer (one save folder: docs/plans/steam.md, S11).
+//    full game then starts on the same computer: the demo writes only islamdunk-demo-save.json (never the file Steam
+//    Cloud syncs), and the full game's first start takes it (docs/plans/steam.md, S11).
 // With Steam running on a real computer, step 2 unlocks on Steam: steam/README.md, "Testing with Steam".
 import { _electron as electron } from 'playwright';
 import fs from 'node:fs';
@@ -51,11 +52,12 @@ if (PACKAGED && fs.existsSync(path.join(DEMO_DIR, 'islam-dunk-demo'))) {
     const locked = []; const walk = L => { for (const e of L) { if (e.locked) locked.push(e.label); if (e.sub) walk(e.sub); } }; walk(TITLE_MENU());
     Ach.unlock('first_three'); C = freshCareer(); C.name = 'Demo player'; C.gamesPlayed = 1; saveCareer();
     return { edition: window.islamDunkNative.edition, demo: DEMO, locked: locked.length, ach: Ach.has('first_three') }; } });
+  const files = fs.readdirSync(path.join(shared, 'saves')).sort();   // the demo writes only its own file (never the one Steam Cloud syncs)
   const f = await run(null, { userData: shared, page: () => ({ edition: window.islamDunkNative.edition, demo: DEMO, ach: Ach.has('first_three'), career: loadCareer(SAVE_AUTO) ? C.name + '/' + C.gamesPlayed : null }) });
   fs.rmSync(shared, { recursive: true, force: true });
   check('the demo: its own window title and locks; the full game starts with what the demo earned',
-    d.title === 'Islam Dunk Demo' && d.v.edition === 'demo' && d.v.demo && d.v.locked >= 8 && d.v.ach && f.title === 'Islam Dunk' && f.v.edition === 'full' && !f.v.demo && f.v.ach && f.v.career === 'Demo player/1' && !d.errs.length && !f.errs.length,
-    JSON.stringify({ demo: d, full: f }));
+    files.includes('islamdunk-demo-save.json') && !files.includes('islamdunk-save.json') && d.title === 'Islam Dunk Demo' && d.v.edition === 'demo' && d.v.demo && d.v.locked >= 8 && d.v.ach && f.title === 'Islam Dunk' && f.v.edition === 'full' && !f.v.demo && f.v.ach && f.v.career === 'Demo player/1' && !d.errs.length && !f.errs.length,
+    JSON.stringify({ demoFiles: files, demo: d, full: f }));
 }
 check('App ID 480 without a Steam client: steamworks.js loads, init fails quietly, the game runs',
   b.info && !b.info.on && b.info.appId === 480 && /^init:/.test(b.info.error) && !b.page.on && b.steps && b.unlocked && !b.threw && !b.errs.length, JSON.stringify(b));

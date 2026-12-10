@@ -78,7 +78,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:steam
-      - run: npm run check:steam
+      # (each Linux depot leaves out chrome-sandbox: the checker lists it as excluded)
+      - run: npm run check:steam | tee check.txt && test "$(grep -c '1 excluded' check.txt)" = 2
       - run: rm -f release/steam/*/linux-unpacked/chrome-sandbox && xvfb-run -a node tests/electron.mjs --packaged release/steam/full/linux-unpacked
       # Steam in the app without a Steam client: off with no App ID; with App ID 480 the native module loads and init fails
       # quietly; the demo edition, and its progress in the full game

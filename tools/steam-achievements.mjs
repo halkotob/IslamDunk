@@ -8,8 +8,9 @@ import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(ROOT, arg('--out', 'release/steam/achievements')), PAGE = path.join(ROOT, 'dist/web/index.html');
 if (!fs.existsSync(PAGE)) { console.error('steam-achievements: build the web version first (npm run build:web)'); process.exit(2); }

@@ -11,7 +11,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 
-const Steam = { on: false, appId: null, client: null, error: '', deck: false, unlocked: new Set() };
+const Steam = { on: false, appId: null, client: null, error: '', deck: false, relaunch: false, unlocked: new Set() };
 
 // the edition's App ID from electron/steam-config.json (appId for the full game, demoAppId for the demo), null until set
 function config() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'steam-config.json'), 'utf8')) || {}; } catch (e) { return {}; } }
@@ -25,14 +25,17 @@ function steamStore(shell) {
   return 'browser';
 }
 // call before app 'ready' (the overlay needs command-line switches set before the GPU process starts)
-function steamStart(app, edition) {
-  const id = +(process.env.ISLAMDUNK_STEAM_APPID || process.env.SteamAppId || 0) || configAppId(edition);
+// steamBuild: a build made for Steam (npm run build:steam). Other desktop builds (another store's) only start Steam when
+// Steam itself started them (SteamAppId), never from the config, so they never relaunch through Steam.
+// Returns Steam; Steam.relaunch is true when Steam is starting the game again itself (this copy must stop at once).
+function steamStart(app, edition, steamBuild) {
+  const id = +(process.env.ISLAMDUNK_STEAM_APPID || process.env.SteamAppId || 0) || (steamBuild ? configAppId(edition) : null);
   if (!id) { Steam.error = 'no App ID'; return Steam; }
   Steam.appId = id;
   let sw;
   try { sw = require('steamworks.js'); } catch (e) { Steam.error = 'steamworks.js: ' + e.message; return Steam; }
   // a packaged build started outside Steam relaunches through Steam (Valve's recommendation), except in tests
-  try { if (app.isPackaged && !process.env.SteamAppId && !process.env.ISLAMDUNK_STEAM_APPID && sw.restartAppIfNecessary(id)) { app.quit(); return Steam; } } catch (e) {}
+  try { if (steamBuild && app.isPackaged && !process.env.SteamAppId && !process.env.ISLAMDUNK_STEAM_APPID && sw.restartAppIfNecessary(id)) { Steam.relaunch = true; Steam.error = 'relaunching through Steam'; return Steam; } } catch (e) {}
   try { Steam.client = sw.init(id); } catch (e) { Steam.error = 'init: ' + (e && e.message || e); return Steam; }
   Steam.on = true;
   try { sw.electronEnableSteamOverlay(); } catch (e) {}
