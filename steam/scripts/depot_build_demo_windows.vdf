@@ -1,0 +1,12 @@
+// Islam Dunk Demo, Windows depot. PLACEHOLDER DepotID: the Windows depot's ID from Steamworks.
+// In Steamworks: this depot's OS is Windows; launch option: Islam Dunk Demo.exe
+"DepotBuild"
+{
+    "DepotID" "2001"
+    "FileMapping"
+    {
+        "LocalPath" "win-unpacked/*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+}

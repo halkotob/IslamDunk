@@ -4,9 +4,10 @@ What Steam needs from this repo (docs/plans/steam.md). No logins, passwords or S
 
 | Path | What |
 |---|---|
-| `scripts/build-steam.mjs` (`npm run build:steam`) | The unpacked app folders Steam installs: `release/steam/full/win-unpacked/` and `release/steam/full/linux-unpacked/` |
-| `steam/scripts/app_build_full.vdf` | The SteamPipe app script: the full game, two depots (Windows, Linux) |
-| `steam/scripts/depot_build_full_*.vdf` | One depot script per OS |
+| `scripts/build-steam.mjs` (`npm run build:steam`) | The unpacked app folders Steam installs: `release/steam/full/` and `release/steam/demo/`, each with `win-unpacked/` and `linux-unpacked/` |
+| `steam/scripts/app_build_full.vdf`, `app_build_demo.vdf` | The SteamPipe app scripts: the full game and the demo, two depots each (Windows, Linux) |
+| `steam/scripts/depot_build_*.vdf` | One depot script per app and OS |
+| `src/core/demo.js` | The demo edition: what it locks (menus marked "· full game"), 4 teams, Lightning, career Chapter 0 |
 | `electron/steam.cjs`, `src/core/steam-link.js` | Steam in the desktop app (`steamworks.js`): achievements and the overlay, on only when started with an App ID and Steam running |
 | `electron/steam-config.json` | The full game's App ID (`null` until approved) |
 | `npm run steam:achievements` | `release/steam/achievements/`: `achievements.csv` (every achievement's API name, name, description, hidden) and the two 256×256 icons each |
@@ -51,12 +52,26 @@ Valve's public test app (Spacewar, App ID 480) has its own achievements, so it s
    a three) and it appears on Steam.
 
 
+### The demo (its own App ID)
+
+In Steamworks, create the demo from the full game's app (Steamworks > the app > "Create a Demo"); Valve gives it its
+own App ID. Then, as for the full game:
+1. In `app_build_demo.vdf` and the two `depot_build_demo_*.vdf`, replace `2000` (the demo's App ID), `2001` (its
+   Windows depot), `2002` (its Linux depot).
+2. Depots' OS, the Developer Comp package, Publish, as above. Launch options: Windows `Islam Dunk Demo.exe`; Linux +
+   SteamOS `islam-dunk-demo`, arguments `--no-sandbox`.
+3. Put its App ID in `electron/steam-config.json` as `"demoAppId"`. (The full game's `"appId"` is also what the demo's
+   Get the full game opens in the Steam overlay.)
+4. **No Steam Cloud and no achievements for the demo.** The demo and the full game share one save folder on the
+   computer, so the full game starts with what the demo earned and its Cloud takes it from there.
+
 ## Uploading (on the computer with the Steamworks SDK)
 
 ```
 npm run build:steam && npm run check:steam
 <sdk>/tools/ContentBuilder/builder_linux/steamcmd.sh +login <build account> +run_app_build "$PWD/steam/scripts/app_build_full.vdf" +quit
 ```
+(The demo: the same with `app_build_demo.vdf`.)
 Use the separate build account (only Edit App Metadata and Publish App Changes), never the admin login. The build
 then appears under Steamworks > Builds; set it live on a password-protected beta branch first. The default branch is
 only ever set live by hand.

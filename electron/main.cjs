@@ -11,7 +11,12 @@
 const { app, BrowserWindow, Menu, ipcMain, shell, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { steamStart, steamIpc, steamInfo } = require('./steam.cjs');
+const { steamStart, steamIpc, steamInfo, steamStore } = require('./steam.cjs');
+// the edition: the full game, or the free demo (docs/plans/steam.md, step 3). The demo's build sets it in its
+// package.json (scripts/build-steam.mjs); ISLAMDUNK_EDITION overrides it for tests. Both editions keep the same app
+// name, so they share one save folder: the demo's progress is there when the full game starts.
+const EDITION = (() => { const e = process.env.ISLAMDUNK_EDITION || (() => { try { return require('../package.json').islamdunkEdition; } catch (e) { return null; } })(); return e === 'demo' ? 'demo' : 'full'; })();
+const TITLE = EDITION === 'demo' ? 'Islam Dunk Demo' : 'Islam Dunk';
 
 const DEV_URL = process.env.ISLAMDUNK_DEV_URL || '';              // set by `npm run electron:dev`
 const RENDERER = path.join(__dirname, '..', 'dist', 'electron', 'index.html');
@@ -22,8 +27,10 @@ app.setName('Islam Dunk');
 if (process.env.ISLAMDUNK_USER_DATA) app.setPath('userData', process.env.ISLAMDUNK_USER_DATA);   // tests: isolated save folder
 const QUERY = process.env.ISLAMDUNK_QUERY || '';                                                 // tests: e.g. net=loop
 if (!app.requestSingleInstanceLock()) { app.quit(); }
-steamStart(app);                                                     // (before ready: the overlay sets command-line switches)
+steamStart(app, EDITION);                                                     // (before ready: the overlay sets command-line switches)
 steamIpc(ipcMain);
+ipcMain.on('app:edition', e => { e.returnValue = EDITION; });
+ipcMain.on('app:store', () => steamStore(shell));
 
 // ------------------------------------------------------------------ save file store
 const Store = {
@@ -103,11 +110,12 @@ function createWindow() {
   const width = st.width || Math.min(1600, Math.round(work.width * 0.8)), height = st.height || Math.round(width * 9 / 16);
   const win = new BrowserWindow({
     width, height, minWidth: 960, minHeight: 540, ...(visible(st) ? { x: st.x, y: st.y } : {}),
-    useContentSize: true, backgroundColor: '#060c14', title: 'Islam Dunk', icon: ICON, show: false,
+    useContentSize: true, backgroundColor: '#060c14', title: TITLE, icon: ICON, show: false,
     autoHideMenuBar: true,            // the game is the UI; Alt shows the menu
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false },
   });
   buildMenu(win);
+  win.on('page-title-updated', e => e.preventDefault());   // (the window keeps its own title: Islam Dunk or Islam Dunk Demo)
   if (st.maximized) win.maximize();
   if (st.fullscreen) win.setFullScreen(true);
   win.once('ready-to-show', () => win.show());

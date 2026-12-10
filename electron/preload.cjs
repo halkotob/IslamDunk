@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('islamDunkNative', {
   platform: 'electron',
+  edition: ipcRenderer.sendSync('app:edition'),                // 'full' or 'demo'
+  store: () => ipcRenderer.send('app:store'),                  // the full game's store page (the demo's Get the full game)
   storage: {
     load: () => ipcRenderer.sendSync('store:load'),          // { key: value } from the save file, or null on first run
     set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),

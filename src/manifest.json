@@ -158,6 +158,7 @@
     "screens/shot-chart.js",
     "screens/replays.js",
     "core/steam-link.js",
+    "core/demo.js",
     "boot.js"
   ]
 }

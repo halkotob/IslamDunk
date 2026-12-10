@@ -1,1 +1,1 @@
-{ "note": "The Steam App ID of the full game. null until Valve approves the app (steam/README.md). Without it Steam is off unless SteamAppId or ISLAMDUNK_STEAM_APPID is set.", "appId": null }
+{ "note": "The Steam App IDs of the full game (appId) and the demo (demoAppId). null until Valve approves the app (steam/README.md). Without it Steam is off unless SteamAppId or ISLAMDUNK_STEAM_APPID is set.", "appId": null, "demoAppId": null }

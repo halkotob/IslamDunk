@@ -13,12 +13,20 @@ const fs = require('node:fs');
 
 const Steam = { on: false, appId: null, client: null, error: '', deck: false, unlocked: new Set() };
 
-function configAppId() {
-  try { const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'steam-config.json'), 'utf8')); return c && Number.isInteger(c.appId) && c.appId > 0 ? c.appId : null; } catch (e) { return null; }
+// the edition's App ID from electron/steam-config.json (appId for the full game, demoAppId for the demo), null until set
+function config() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'steam-config.json'), 'utf8')) || {}; } catch (e) { return {}; } }
+const okId = v => (Number.isInteger(v) && v > 0 ? v : null);
+function configAppId(edition) { const c = config(); return okId(edition === 'demo' ? c.demoAppId : c.appId); }
+// the full game's store page: in the Steam overlay when Steam is on and the App ID is known, else in the browser
+function steamStore(shell) {
+  const id = okId(config().appId);
+  if (Steam.on && id) { try { Steam.client.overlay.activateToStore(id, 0); return 'overlay'; } catch (e) {} }
+  shell.openExternal(id ? `https://store.steampowered.com/app/${id}/` : 'https://store.steampowered.com/search/?term=Islam%20Dunk');
+  return 'browser';
 }
 // call before app 'ready' (the overlay needs command-line switches set before the GPU process starts)
-function steamStart(app) {
-  const id = +(process.env.ISLAMDUNK_STEAM_APPID || process.env.SteamAppId || 0) || configAppId();
+function steamStart(app, edition) {
+  const id = +(process.env.ISLAMDUNK_STEAM_APPID || process.env.SteamAppId || 0) || configAppId(edition);
   if (!id) { Steam.error = 'no App ID'; return Steam; }
   Steam.appId = id;
   let sw;
@@ -41,4 +49,4 @@ function steamIpc(ipcMain) {
   ipcMain.on('steam:info', e => { e.returnValue = steamInfo(); });
   ipcMain.on('steam:unlock', (e, list) => { for (const a of [].concat(list || []).slice(0, 200)) steamUnlock(a); });
 }
-module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc };
+module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc, steamStore };

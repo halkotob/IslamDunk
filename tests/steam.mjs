@@ -1,6 +1,11 @@
 // Steam (docs/plans/steam.md; tests/run.mjs registers them):
 //   steam-ach   every achievement has a Steam API name (A-Z, 0-9, _), no two share one (src/core/steam-link.js sends
 //               them by name; Steamworks needs each set up: tools/steam-achievements.mjs), and the web build has Steam off
+//   steam-demo  the demo (?demo=1, as the demo edition of the desktop app): the menus mark what's in the full game and
+//               each opens the In the full game card (Get the full game opens the store); 1 player plays with the first
+//               4 teams; Lightning is the one mini game; the tutorial starts; a career by the story bot plays Chapter 0
+//               and reaching Chapter 1 ends on the demo's card at the title; the full game (no ?demo) is unchanged
+import { STORY_HELPERS } from './story-setup.js';
 export function steamTests({ newContext, open }) {
   const T = {};
   T['steam-ach'] = async ({ browser, base }) => {
@@ -10,6 +15,42 @@ export function steamTests({ newContext, open }) {
       return { n: ACHIEVEMENTS.length, bad, dup, steamOn: STEAM.on }; });
     await ctx.close();
     return { ok: r.n >= 40 && !r.bad.length && !r.dup.length && r.steamOn === false && !errs.length, detail: [JSON.stringify(r), ...errs] };
+  };
+  T['steam-demo'] = async ({ browser, base }) => {
+    const errs = [], r = {};
+    const full = await newContext(browser), f = await open(full, base + '/?nowelcome=1', errs, 'full');
+    const tree = p => p.evaluate(() => { const t = L => L.map(e => [e.label, !!e.locked, e.sub ? t(e.sub) : null]); return JSON.stringify(t(TITLE_MENU())); });
+    r.fullMenu = await tree(f); r.fullDemo = await f.evaluate(() => [DEMO, MINI_GAMES.length, teamCount()]);
+    await full.close();
+    const ctx = await newContext(browser), p = await open(ctx, base + '/?nowelcome=1&demo=1', errs, 'demo');
+    r.demo = await p.evaluate(() => DEMO);
+    r.locked = await p.evaluate(() => { const out = []; const walk = L => { for (const e of L) { if (e.locked) out.push(e.label); if (e.sub) walk(e.sub); } }; walk(TITLE_MENU()); return out; });
+    // a locked item: the card, and Get the full game opens the store
+    r.card = await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; };
+      const find = (L, re) => { for (const e of L) { if (re.test(e.label)) return e; if (e.sub) { const x = find(e.sub, re); if (x) return x; } } return null; };
+      find(TITLE_MENU(), /^Online/).act(); const c = Game.confirm && { title: Game.confirm.title, yes: Game.confirm.yes[0], no: Game.confirm.no[0] };
+      confirmPick(1); return Object.assign({}, c, { opened: window.__opened.slice(), closed: !Game.confirm }); });
+    // 1 player: 4 teams, and a game
+    r.quick = await p.evaluate(() => { goTitle(); startSelect('1p'); const n = teamCount(), sel = [Game.sel.a, Game.sel.b]; const seen = new Set();
+      for (let i = 0; i < 9; i++) { Game.sel.a = (Game.sel.a + 1) % teamCount(); seen.add(Game.sel.a); }   // (as select's right arrow steps)
+      selectOK(); selectOK(); const v = Game.screen; startMatchFromSelect(null); const inGame = Game.screen === 'play';
+      for (let k = 0; k < 600; k++) updateMatch(STEP);
+      return { n, sel, teams: [...seen].sort().join(','), venue: v, inGame, live: M.time > 5, names: M.teamDefs.map(t => t.name) }; });
+    r.minis = await p.evaluate(() => MINI_GAMES.map(x => x[0]));
+    r.tutorial = await p.evaluate(() => { goTitle(); startTutorial(); return Game.screen; });
+    // the career: Chapter 0 by bot, then the demo's card at Chapter 1
+    await p.evaluate(h => { (0, eval)(h); }, STORY_HELPERS);
+    r.career = await p.evaluate(() => { goTitle(); window.__sNew('Demo'); const path = window.__sRun('C1.1'); return { path, at: C.story.at, screen: Game.screen, card: Game.confirm && Game.confirm.title }; });
+    r.careerAgain = await p.evaluate(() => { Game.confirm = null; careerHub(); return { screen: Game.screen, card: Game.confirm && Game.confirm.title }; });
+    await ctx.close();
+    const want = ['2 players co-op', '2 players versus', '2 players head to head (1 on 1)', '3 on 3 (beta)', 'Tournament', 'League', 'Barakah Run', 'Daily challenges', 'Online', 'Teams & Players'];
+    const ok = r.demo && !r.fullDemo[0] && r.fullDemo[1] === 3 && r.fullDemo[2] >= 8 && !r.fullMenu.includes('full game')
+      && want.every(w => r.locked.includes(w + ' · full game')) && r.locked.length === want.length
+      && r.card.title === 'In the full game' && r.card.yes === 'Get the full game' && r.card.no === 'Back' && r.card.opened.length === 1 && /store\.steampowered\.com/.test(r.card.opened[0]) && r.card.closed
+      && r.quick.n === 4 && r.quick.teams === '0,1,2,3' && r.quick.inGame && r.quick.live && r.minis.join() === 'lightning' && r.tutorial === 'play'
+      && r.career.path[0] === 'C0.1' && r.career.path.includes('C0.4') && r.career.path.includes('C0.5') && r.career.at === 'C1.1' && r.career.screen === 'title' && r.career.card === 'That’s the demo’s story'
+      && r.careerAgain.screen === 'title' && r.careerAgain.card === 'That’s the demo’s story' && !errs.length;
+    return { ok, detail: [JSON.stringify(r), ...errs] };
   };
   return T;
 }

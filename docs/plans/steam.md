@@ -87,6 +87,17 @@ link, no online. Its save file is read by the full game on the same computer (S1
 **Done when** a test plays the demo's content, finds the rest locked, and the full build starts with the demo's
 progress.
 
+Done (10 Dec): `src/core/demo.js`, on in the demo edition (its `package.json` says so, set by `npm run build:steam`;
+`?demo=1` in a browser). The menus mark the full game's modes "· full game" and each opens In the full game with Get
+the full game (the store page: the Steam overlay with Steam on, else the browser); 1 player offers the first 4 teams
+(Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam); Lightning is the mini game; reaching Chapter 1 ends on "That's the demo's
+story" at the title. FREE DEMO under the logo. The demo's Steam build: `release/steam/demo/` (`Islam Dunk Demo.exe`,
+`islam-dunk-demo`), its scripts `app_build_demo.vdf` (placeholder IDs 2000-2002, checked). Both editions keep the app
+name "Islam Dunk", so they share one save folder (S11). Tests: `steam-demo` (the bot plays Chapter 0 in the demo to
+the card; the locks; 4 teams; Lightning; the tutorial) and `tests/steam-desktop.mjs` (the demo app's title, edition
+and locks, then the full app with the demo's achievement and career). The demo carries the full game's code behind
+a menu lock (the game is one script); a player who edits the files could reach the rest.
+
 ### 4. Owners-only online (S5)
 
 The Worker's `/pass` endpoint (Steam ticket check, signed passes), the game's pass on host and join, TURN only with a
