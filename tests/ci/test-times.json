@@ -139,5 +139,8 @@
  "plays-save": 16,
  "plays-library": 20,
  "plays-share": 40,
- "rb-plays": 25
+ "rb-plays": 25,
+ "steam-ach": 1,
+ "steam-demo": 3,
+ "steam-deck": 90
 }

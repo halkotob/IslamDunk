@@ -40,6 +40,13 @@ What Steam needs from this repo (docs/plans/steam.md). No logins, passwords or S
    | Linux + SteamOS | `LinuxXdgConfigHome` | `Islam Dunk/saves` | `islamdunk-save.json` |
    That's the save file the desktop app keeps (`electron/main.cjs`); its `.bak` and `.tmp` stay local. Publish.
 
+## Steam Deck (before the compatibility review)
+
+On a Deck (or with a friend's), from the beta branch: the game opens fullscreen; play a match and a menu or two with
+the built-in controls only; check it stays smooth (the performance overlay: Quick Access > Performance, aim 30 fps or
+more at the defaults). In Steamworks > Steam Input, set the default configuration to "Gamepad". The text and
+controller checks the review asks for are covered by the `steam-deck` and `nav-census` tests.
+
 ## Testing with Steam (on your computer, before the App ID exists)
 
 Valve's public test app (Spacewar, App ID 480) has its own achievements, so it shows the Steam connection works:

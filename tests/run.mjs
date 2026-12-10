@@ -2067,7 +2067,7 @@ const HEAVY = new Set([
   // over 13 s each when run alone on the 2-core container (v9.17.1 times), so the fast tier fits 3 minutes there
   'league-calibration', 'lag-profiles', 'studio', 'cpu-league', 'hub-layout', 'career-run', 'world-robust', 'world-visual',
   'league-formats', 'league-determinism', 'league-layout', 'league-time', 'cpu-handle', 'v863', 'career-intro', 'v867',
-  'gamepad', 'phase5', 'career', 'v95', 'v99', 'plays-share',   // (v9.33.0: plays-share records two videos in real time and opens four pages)
+  'gamepad', 'phase5', 'career', 'v95', 'v99', 'plays-share', 'steam-deck',   // (v9.33.0: plays-share records two videos in real time and opens four pages)
   // the online tests that have to run alone (SERIAL), except rb-one, rb-fun and rb-freeze
   'rb-same', 'rb-determinism', 'rb-flow', 'rb-rollback', 'rb-taunt', 'rb-online', 'rb-resync', 'rb-settings',
   'rb-touch', 'rb-plays', 'rb-slow', 'rb-lightning', 'rb-horse', 'rb-brun', 'rb-kotc', 'rb-sounds', 'rb-linkdrop', 'rb-hostile', 'phone-text-size', 'rb-holdtap', 'nav-census', 'fouls-kept', 'net-rate', 'net-modes', 'net-version', 'net-report', 'online-fb', 'online-room', 'online-custom']);

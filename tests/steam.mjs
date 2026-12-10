@@ -5,7 +5,11 @@
 //               each opens the In the full game card (Get the full game opens the store); 1 player plays with the first
 //               4 teams; Lightning is the one mini game; the tutorial starts; a career by the story bot plays Chapter 0
 //               and reaching Chapter 1 ends on the demo's card at the title; the full game (no ?demo) is unchanged
+//   steam-deck  (full tier) every screen of the phone audit at the Steam Deck's 1280x800: no text under 11 CSS px (Valve
+//               asks 9 at least, 12 recommended; the game's smallest is 11 logical px, 14.7 on the Deck), nothing past
+//               an edge, no tap targets on top of each other, no errors (Deck Verified, docs/plans/steam.md step 5)
 import { STORY_HELPERS } from './story-setup.js';
+import { auditPhone, MIN_CSS_PX } from './phone-audit.mjs';
 export function steamTests({ newContext, open }) {
   const T = {};
   T['steam-ach'] = async ({ browser, base }) => {
@@ -51,6 +55,11 @@ export function steamTests({ newContext, open }) {
       && r.career.path[0] === 'C0.1' && r.career.path.includes('C0.4') && r.career.path.includes('C0.5') && r.career.at === 'C1.1' && r.career.screen === 'title' && r.career.card === 'That’s the demo’s story'
       && r.careerAgain.screen === 'title' && r.careerAgain.card === 'That’s the demo’s story' && !errs.length;
     return { ok, detail: [JSON.stringify(r), ...errs] };
+  };
+  T['steam-deck'] = async ({ browser, base }) => {
+    const { out, errs } = await auditPhone(browser, base, { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const bad = out.flatMap(s => s.found.map(f => s.name + ': ' + f.kind + (f.text ? ' "' + String(f.text).slice(0, 40) + '"' : '')));
+    return { ok: out.length >= 80 && !bad.length && !errs.length, detail: [`${out.length} screens at 1280x800, text at least ${MIN_CSS_PX} CSS px`, ...bad.slice(0, 20), ...errs] };
   };
   return T;
 }

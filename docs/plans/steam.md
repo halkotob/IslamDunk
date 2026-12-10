@@ -113,6 +113,19 @@ the pad), the default frame rate checked at 1280×800.
 
 **Done when** a 1280×800 census passes with no small text and no black bars, and the frame rate holds at the defaults.
 
+Done here (10 Dec), and what's left for a Deck:
+- **The picture:** 1280×800 shows the 16:9 game with bars above and below. Valve's Deck review accepts a 16:9 game
+  letterboxed at 1280×720, so the bars stay (filling 16:10, UX2, would move every screen's layout: later, if ever).
+  The "no black bars" in Done when is dropped for that reason.
+- **Text:** `steam-deck` (full tier) audits all 87 screens at 1280×800: no text under 11 CSS px (Valve: 9 at least,
+  12 recommended; the smallest game text is 11 logical px, 14.7 on the Deck's screen), nothing past an edge, no
+  overlapping tap targets.
+- **Controller:** the screen census already leaves every screen by pad alone, and the Deck's A/B/X/Y match the
+  letters the game shows. The join code and name screens have the game's own picker.
+- **Fullscreen:** the desktop app starts fullscreen on a Deck (Steam sets `SteamDeck=1`).
+- **Left for a Deck:** the frame rate at the defaults, and Steam Input's default layout (Steamworks > Steam Input:
+  "Gamepad"), both checked on the hardware before the compatibility review (`steam/README.md`).
+
 ### 6. The store kit
 
 Samples first (S12): the capsules in Valve's sizes, drawn from the game's code, for the owner's choice. Then the full
