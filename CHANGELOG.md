@@ -1,5 +1,33 @@
 # Changelog
 
+## 9.37.0: getting ready for Steam
+The groundwork for an Early Access release on Steam with a free demo (docs/plans/steam.md: the owner's decisions and
+the steps). Nothing changes on the web or on phones apart from the menu below.
+- **Steam builds:** `npm run build:steam` makes the folders Steam installs (not installers) for Windows and Linux,
+  the full game and the demo: `release/steam/full/` and `release/steam/demo/`. The SteamPipe upload scripts are in
+  `steam/scripts/`, with placeholder App IDs and a dry-run line until Valve approves the app, and `npm run check:steam`
+  checks them. The Linux depots leave out Chromium's setuid helper and start with `--no-sandbox`. `steam/README.md`
+  lists what to fill in once the App IDs exist.
+- **Steam in the desktop app** (`steamworks.js` 0.4.0): achievements unlock on Steam by their API names (anything
+  earned before is sent once at start), and the Steam overlay works. It's on only when Steam starts the game (or an App
+  ID is set) and the Steam client runs; otherwise nothing changes. The Game menu says whether Steam is connected. Steam
+  Cloud is a Steamworks setting on the save file (Auto-Cloud).
+- **Achievement names:** five Barakah Run achievements and the weekly one had no Steam API name; now
+  `ACH_BARAKAH_1`... and `ACH_WEEKLY_GOAL`. `npm run steam:achievements` writes the list and the 256×256 icons
+  Steamworks needs.
+- **The demo** (the desktop app's demo edition; `?demo=1` in a browser): the tutorial, 1 player against the CPU with 4
+  teams, career Chapter 0 and Lightning. Everything else is marked "· full game" and opens a card with Get the full
+  game (the store page). Finishing Chapter 0 ends on "That's the demo's story". FREE DEMO under the logo. The demo and
+  the full game share one save folder, so the full game starts with the demo's progress.
+- **Steam Deck:** every screen checked at 1280×800 (no text under 11 px; Valve asks 9); the desktop app starts
+  fullscreen on a Deck.
+- **Menus:** Play a game had 7 entries since local versus and head to head; the three modes for two players on this
+  device are now in their own 2 players list (Co-op, Versus, Head to head). Every list is 6 or fewer again.
+- **Store art:** `npm run steam:art` draws the store capsules and library art in Valve's sizes from the game's own
+  code (drafts, outside git until approved). `docs/steam/content-survey.md` drafts the AI-content answers.
+- Tests: `steam-ach`, `steam-demo`, `steam-deck` (full tier); `tests/steam-desktop.mjs` and the Steam builds in a new
+  CI job (`steam build`), which also plays the Steam Linux build through `tests/electron.mjs`.
+
 ## 9.36.1: local head to head, one on one
 - **2 players head to head (1 on 1)** is new: P1 against P2 on one device, with no CPU teammates. P1 picks a team,
   P2 picks a team, and each plays his team's captain.
