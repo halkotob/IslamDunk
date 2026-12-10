@@ -3365,6 +3365,7 @@ function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true,
     if (a > 0.02) { g.globalAlpha *= a; goldPill(g, -w / 2, -h / 2, w, h, h / 2, pr); g.globalAlpha /= a; }   // v7.6: bevelled gold
     else if (hov) { glassPill(g, -w / 2, -h / 2, w, h, h / 2, 0.6); }
     const col = lerpColor(IVORY, '#2a1a04', a);
+    if (it.locked && a < 0.5) g.globalAlpha *= 0.55;                     // (v9.37.0: the demo's locked rows, dimmed)
     g.fillStyle = col; g.font = `18px ${a > 0.5 ? FONT : BODY}`; g.textBaseline = 'middle';
     if (it.value != null) {
       g.textAlign = 'left'; g.fillText(it.label, -w / 2 + 20, 1);
@@ -3431,7 +3432,7 @@ function menuStackUpdate(id, items, onRootBack) {
 const MENU_HELP = {
   'Career': 'Your story at Masjid Al-Amanah: the league, the masjid, the brothers.', 'Quick Play': 'Jump into a game, a tournament, a league or a mini game.',
   'Online': 'Play with a friend on another device.', 'Teams & Players': 'Make your own players and teams, and share them with codes.', 'Options': 'Your profile, settings, extras and how to play.',
-  'Play a game': 'One game: alone, with a friend on this device, or 3 on 3.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
+  'Play a game': 'One game (alone, with a friend on this device, or 3 on 3), a tournament or a league.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
   'Mini games': 'Lightning, HORSE and King of the Court.', 'Daily challenges': 'A new scenario and a new spot pattern every day.', 'Tutorial: learn to play': 'The controls, one step at a time.',
   '1 player': 'You and a CPU teammate against two.', '2 players': 'Two players on this device: on the same team, against each other, or one on one.', 'Co-op': 'Two players on this device, on the same team.', 'Versus': 'Two players on this device against each other, each with a CPU teammate.', 'Head to head (1 on 1)': 'Two players on this device, one on one.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
   'Tournament': 'A knockout bracket of 4 or 8 teams.', 'League': 'Play everyone, then the top two meet in the final.', 'Settings': 'Game, controls, accessibility, sound and display.',
@@ -3440,7 +3441,9 @@ const MENU_HELP = {
 };
 function titleMenuHelp(items) {
   const m = menuState('title'); if (!m) return ''; const list = m.path.length ? menuListAt(items, m.path) : items, i = m.path.length ? m.sidx : m.idx, it = list && list[i];
-  return it ? MENU_HELP[String(it.label).replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[it.label] || '' : '';
+  if (!it) return '';
+  const L = String(it.label).replace(/ · full game$/, ''), h = MENU_HELP[L.replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[L] || '';   // (v9.37.0: the demo's locked rows)
+  return it.locked ? 'In the full game. ' + h : h;
 }
 function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: width (the career hub fits its column)
   const m = menuState(id); menuSync(m);
@@ -5563,7 +5566,7 @@ function drawTrain(g) {
     addRect(W / 2 - 280, y, 560, 34, () => { Game.idx = i; buyStat(i); });
   });
   // v8.6.2: below the panel (it sat on the Back button); phones drop it, it's longer than the screen
-  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.fillText('Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 512); }
+  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.textAlign = 'center'; wrapText(g, 'Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 506, W - 80, 15); }   // (v9.37.0: wrapped; one line ran past both edges)
 }
 function prepCareerVenue() {
   const m = ourMatch(), oppId = m.a === 0 ? m.b : m.a, opp = teamOf(C.stage, oppId), T = amanahTeam();
@@ -18296,7 +18299,7 @@ STAT_ROWS.splice(STAT_ROWS.findIndex(r => r[0] === 'pas') + 1, 0, ['dri', 'Dribb
 // Lists had grown past the bottom of the screen (Quick Play had 7 entries, Settings 16). Every list
 // is now 6 entries or fewer, grouped by what you're trying to do. Groups can nest.
 //   Title:    Career • Quick Play • Online • Teams & Players • Options
-//   Quick Play: Play a game ▸ (1 player, 2 players co-op, 3 on 3) • Barakah Run • Mini games •
+//   Quick Play: Play a game ▸ (1 player, 2 players ▸, 3 on 3, Tournament, League) • Barakah Run • Mini games •
 //               Daily challenges ▸ • Tutorial
 //   Options:  Profile • Settings • Extras ▸ (Fun modes, Achievements, Personal bests) • How to play • About
 //   Settings: Game • Controls & camera • Sound & display, each opening its own short list
@@ -31299,6 +31302,13 @@ function steamSend(ids) {
   const apis = [].concat(ids).map(id => ACH_BY_ID[id] && ACH_BY_ID[id].api).filter(Boolean);
   if (apis.length) try { STEAM.link.unlock(apis); } catch (e) {}
 }
+// On a Steam Deck the prompts are the pad's from the start (its trackpads act as a mouse, which would switch them to the
+// keyboard's): only a real key press shows the keyboard's.
+if (STEAM.deck) {
+  let dev = 'pad', keyAt = -1;
+  addEventListener('keydown', () => { keyAt = performance.now(); dev = 'kb'; }, true);   // (whichever key handler runs first)
+  Object.defineProperty(Input, 'lastDev', { configurable: true, get: () => dev, set: v => { if (v !== 'kb' || performance.now() - keyAt < 200) dev = v; } });
+}
 if (STEAM.on) {
   steamSend(Object.keys(Ach.load().un));
   const _u = Ach.unlock;
@@ -31323,8 +31333,10 @@ function demoStore() {
   try { const n = window.islamDunkNative; if (n && n.store) { n.store(); return; } } catch (e) {}
   try { window.open('https://store.steampowered.com/search/?term=Islam%20Dunk', '_blank'); } catch (e) {}
 }
+const DEMO_WHAT = { '2 players': 'Playing with a friend on this device is', '3 on 3': '3 on 3 is', 'Tournament': 'Tournaments are', 'League': 'Leagues are',
+  'Barakah Run': 'Barakah Run is', 'Daily challenges': 'The daily challenges are', 'Online': 'Online play is', 'Teams & Players': 'Making your own teams and players is' };
 function demoWall(what) {
-  askConfirm({ title: 'In the full game', text: what + ' is in the full game of Islam Dunk. Everything you do in the demo carries over to it.',
+  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. What you do in the demo carries over to the full game on this computer.',
     yes: ['Get the full game', demoStore], no: ['Back'] });
 }
 function demoChapter() { const m = /^C(\d+)\./.exec((typeof C !== 'undefined' && C && C.story && C.story.at) || ''); return m ? +m[1] : 0; }
@@ -31335,6 +31347,10 @@ function demoStoryEnd() {
 }
 if (DEMO) {
   MINI_GAMES.length = 1;                                   // Lightning
+  Object.assign(MENU_HELP, {                               // (the menus' help lines say what the demo has)
+    'Quick Play': 'A game against the CPU, Lightning, or the tutorial.',
+    'Play a game': 'One game against the CPU. Two players, 3 on 3, tournaments and leagues are in the full game.',
+    'Mini games': 'Lightning. HORSE and King of the Court are in the full game.' });
   {
     const _tm = TITLE_MENU;
     const lock = list => list.map(e => {
