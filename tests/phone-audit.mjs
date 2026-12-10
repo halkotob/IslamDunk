@@ -32,7 +32,7 @@ export const AUDIT_INIT = `(() => {
         const key = A.screen + '|' + t;
         if (A.texts.length < 400) A.texts.push({ t: t.slice(0, 40), x: (a.x + b.x) / 2, y: a.y, s: String(this.fillStyle) });
         if (lo < -2 || hi > cv.width + 2) A.found.set('O|' + key, { kind: 'overflow', screen: A.screen, text: t.slice(0, 80), left: Math.round(lo), right: Math.round(hi), width: cv.width });
-        if (css && css < MIN - 0.05) { const k = 'S|' + key, o = A.found.get(k); if (!o || css < o.css) A.found.set(k, { kind: 'small', screen: A.screen, text: t.slice(0, 80), css: Math.round(css * 10) / 10, px }); }
+        if (css && css < MIN - 0.05 && !(A.skipScene && A.inScene)) { const k = 'S|' + key, o = A.found.get(k); if (!o || css < o.css) A.found.set(k, { kind: 'small', screen: A.screen, text: t.slice(0, 80), css: Math.round(css * 10) / 10, px }); }
       }
     } catch (e) {}
     return maxWidth === undefined ? f.call(this, text, x, y) : f.call(this, text, x, y, maxWidth);
@@ -220,7 +220,8 @@ async function buttonOverlap(p) {
   return bad;
 }
 
-export async function auditPhone(browser, base, device, { query = '?net=loop&lat=0&room=audit', shots = null, targets = false, textSize = 0 } = {}) {
+// input: 'touch' (phones, the default) or 'pad' (v9.37.0: the Steam Deck, by controller: no touch, the pad's prompts)
+export async function auditPhone(browser, base, device, { query = '?net=loop&lat=0&room=audit', shots = null, targets = false, textSize = 0, input = 'touch' } = {}) {
   const ctx = await browser.newContext(device);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|gstatic\.com\/firebasejs|islamdunk-ice\.[^/]*workers\.dev/, r => r.abort());   // (no live services; the TURN Worker fails at once: STUN only)
   await ctx.addInitScript(AUDIT_INIT);
@@ -228,7 +229,12 @@ export async function auditPhone(browser, base, device, { query = '?net=loop&lat
   p.on('pageerror', e => errs.push(`${p.__screen || 'load'}: ${e.message}`));
   await p.goto(base + '/' + query);
   await p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen !== undefined && typeof Net !== 'undefined' && Net.avail !== 'checking', null, { timeout: 20000 });
-  await p.evaluate(() => { Input.touchMode = true; Input.lastDev = 'touch'; });
+  const dev = input === 'pad' ? `Input.touchMode = false; Input.lastDev = 'pad';` : `Input.touchMode = true; Input.lastDev = 'touch';`;
+  await p.evaluate(dev);
+  // (pad: text painted into a scene, EXIT over a door, a name on the office door, the words in a shop's small picture
+  // of a room, is scenery, not UI text: its size isn't checked. Touch mode enlarges the game's text, so it never met them.)
+  if (input === 'pad') await p.evaluate(() => { const A = window.__audit; A.skipScene = true; A.inScene = 0;
+    for (const n of ['drawScene', 'sceneBox']) { const d = window[n]; if (typeof d !== 'function') continue; window[n] = function () { A.inScene++; try { return d.apply(this, arguments); } finally { A.inScene--; } }; } });
   if (textSize) await p.evaluate(n => { SETTINGS.textSize = n; }, textSize);
   const out = [];
   const only = (process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -237,6 +243,7 @@ export async function auditPhone(browser, base, device, { query = '?net=loop&lat
     p.__screen = name;
     const set = await p.evaluate(([name, js]) => { const A = window.__audit; A.on = false; A.found.clear(); A.texts.length = 0; try { (0, eval)(js); } catch (e) { return String(e && e.message || e); } A.screen = name; return null; }, [name, setup]);
     if (set) { errs.push(`${name}: setup failed: ${set}`); continue; }
+    if (input === 'pad') await p.evaluate(dev);                            // (some setups switch touch on)
     await p.waitForTimeout(450);                                           // let the screen transition finish
     await p.evaluate(() => { window.__audit.on = true; });
     await p.waitForTimeout(350);

@@ -25,6 +25,7 @@ function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true,
     if (a > 0.02) { g.globalAlpha *= a; goldPill(g, -w / 2, -h / 2, w, h, h / 2, pr); g.globalAlpha /= a; }   // v7.6: bevelled gold
     else if (hov) { glassPill(g, -w / 2, -h / 2, w, h, h / 2, 0.6); }
     const col = lerpColor(IVORY, '#2a1a04', a);
+    if (it.locked && a < 0.5) g.globalAlpha *= 0.55;                     // (v9.37.0: the demo's locked rows, dimmed)
     g.fillStyle = col; g.font = `18px ${a > 0.5 ? FONT : BODY}`; g.textBaseline = 'middle';
     if (it.value != null) {
       g.textAlign = 'left'; g.fillText(it.label, -w / 2 + 20, 1);
@@ -91,7 +92,7 @@ function menuStackUpdate(id, items, onRootBack) {
 const MENU_HELP = {
   'Career': 'Your story at Masjid Al-Amanah: the league, the masjid, the brothers.', 'Quick Play': 'Jump into a game, a tournament, a league or a mini game.',
   'Online': 'Play with a friend on another device.', 'Teams & Players': 'Make your own players and teams, and share them with codes.', 'Options': 'Your profile, settings, extras and how to play.',
-  'Play a game': 'One game: alone, with a friend on this device, or 3 on 3.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
+  'Play a game': 'One game (alone, with a friend on this device, or 3 on 3), a tournament or a league.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
   'Mini games': 'Lightning, HORSE and King of the Court.', 'Daily challenges': 'A new scenario and a new spot pattern every day.', 'Tutorial: learn to play': 'The controls, one step at a time.',
   '1 player': 'You and a CPU teammate against two.', '2 players': 'Two players on this device: on the same team, against each other, or one on one.', 'Co-op': 'Two players on this device, on the same team.', 'Versus': 'Two players on this device against each other, each with a CPU teammate.', 'Head to head (1 on 1)': 'Two players on this device, one on one.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
   'Tournament': 'A knockout bracket of 4 or 8 teams.', 'League': 'Play everyone, then the top two meet in the final.', 'Settings': 'Game, controls, accessibility, sound and display.',
@@ -100,7 +101,9 @@ const MENU_HELP = {
 };
 function titleMenuHelp(items) {
   const m = menuState('title'); if (!m) return ''; const list = m.path.length ? menuListAt(items, m.path) : items, i = m.path.length ? m.sidx : m.idx, it = list && list[i];
-  return it ? MENU_HELP[String(it.label).replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[it.label] || '' : '';
+  if (!it) return '';
+  const L = String(it.label).replace(/ · full game$/, ''), h = MENU_HELP[L.replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[L] || '';   // (v9.37.0: the demo's locked rows)
+  return it.locked ? 'In the full game. ' + h : h;
 }
 function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: width (the career hub fits its column)
   const m = menuState(id); menuSync(m);

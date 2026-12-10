@@ -8,7 +8,8 @@
 //   plays-share  Share on a phone (Chromium with Web Share on, a Pixel 7 held sideways): the video is made while the play is watched,
 //                navigator.canShare is true for its file, and one tap on Share opens the sheet with it; on a desktop
 //                without Web Share, Share downloads the video; Copy link gives a link of 8 KB or less that opens, in a
-//                fresh page, straight into the same play (the frames within the link's rounding, the same picture);
+//                fresh page, straight into the same play (the frames within the link's rounding, the same picture, a
+//                pixel counting as changed only if nothing within 1 px matches: the rounding moves edges under a pixel);
 //                a link from another version says which version made it
 //   rb-plays     an online (rollback) match on ?net=loop: the guest saves plays by key, the pause menu and the touch pill
 //                while both phones press their own random buttons: every save is stored on the guest only, the match
@@ -247,8 +248,15 @@ export function replayTests({ newContext, open }) {
       const a = playFlat(rec.frames[si]), K = playColKinds(rec.np); let ep = 0, ea = 0; a.forEach((v, c) => { const e = Math.abs(v - o.flat[c]); if (K[c] === 'p') ep = Math.max(ep, e); if (K[c] === 'a') ea = Math.max(ea, e); });
       const meta = playScene(rec), clip = f => ({ frames: [f], idx: rec.idx, label: rec.label }), draw = f => { const C = makeCanvas(960, 540); playDraw(C.getContext('2d'), clip(f), meta, 0, {}, 0, 960, 540, true); return C.getContext('2d').getImageData(0, 0, 960, 540).data; };
       const A = draw(rec.frames[si]), B = draw(playUnflat(o.flat, rec.np)); let diff = 0;
-      for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 60) diff++;
-      return { n: rec.frames.length, label: rec.label, teams: rec.meta.teams.map(t => t.name), score: rec.meta.score, posErr: Math.round(ep * 100) / 100, angErr: Math.round(ea * 1000) / 1000,
+      // (a link rounds positions to whole units, so edges move by under a pixel: a pixel counts as different only if
+      // nothing within 1 px of it in the other picture matches. A wrong play differs by whole bodies, far more.)
+      let raw = 0; const near = (i, x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= 960 || Y >= 540) continue; const j = (Y * 960 + X) * 4; if (Math.abs(A[i] - B[j]) + Math.abs(A[i + 1] - B[j + 1]) + Math.abs(A[i + 2] - B[j + 2]) <= 60) return true; } return false; };
+      for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 60) { raw++; const p = i / 4; if (!near(i, p % 960, (p / 960) | 0)) diff++; }
+      let wrong = 0; const C2 = draw(rec.frames[si - 90]);   // (the check catches a wrong play: the same scene 1.5 s earlier)
+      for (let i = 0; i < A.length; i += 4) { const p = i / 4, x = p % 960, y = (p / 960) | 0; let ok = false;
+        for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1 && !ok; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= 960 || Y >= 540) continue; const j = (Y * 960 + X) * 4; if (Math.abs(C2[i] - A[j]) + Math.abs(C2[i + 1] - A[j + 1]) + Math.abs(C2[i + 2] - A[j + 2]) <= 60) ok = true; }
+        if (!ok) wrong++; }
+      return { rawPct: Math.round(raw / (960 * 540) * 10000) / 100, wrongPct: Math.round(wrong / (960 * 540) * 10000) / 100, n: rec.frames.length, label: rec.label, teams: rec.meta.teams.map(t => t.name), score: rec.meta.score, posErr: Math.round(ep * 100) / 100, angErr: Math.round(ea * 1000) / 1000,
         pct: Math.round(diff / (960 * 540) * 10000) / 100, acts: playWatchActs(rec).map(a => a[0]), hash: location.hash }; }, [orig, si]);
     // keep it: stored as a saved play here
     await q.evaluate(() => { playKeep(playWatchRec()); });
@@ -268,7 +276,7 @@ export function replayTests({ newContext, open }) {
       && r.desktop.share === 'undefined' && r.desktop.label === 'Save video' && r.download && /\.(webm|mp4)$/.test(r.download.name) && r.download.size > 10000
       && r.desktop.link && r.desktop.link.bytes <= 8192 && r.desktop.acts.includes('Copy link') && r.copied
       && L.n === orig.n && L.label === orig.label && JSON.stringify(L.teams) === JSON.stringify(orig.teams) && JSON.stringify(L.score) === JSON.stringify(orig.score)
-      && L.posErr <= 0.6 && L.angErr <= 0.011 && L.pct <= 1.5 && L.hash === '' && L.acts[0] === 'Keep in My plays' && r.kept
+      && L.posErr <= 0.6 && L.angErr <= 0.011 && L.pct <= 0.75 && L.wrongPct >= 3 * Math.max(L.pct, 0.5) && L.hash === '' && L.acts[0] === 'Keep in My plays' && r.kept
       && r.old.bad === 'version' && r.old.said && !errs.length;
     return { ok, detail: [JSON.stringify(r), 'stored play: ' + JSON.stringify(Object.assign({}, orig, { flat: undefined })), ...errs] };
   };

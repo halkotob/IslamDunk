@@ -417,7 +417,7 @@ function drawTrain(g) {
     addRect(W / 2 - 280, y, 560, 34, () => { Game.idx = i; buyStat(i); });
   });
   // v8.6.2: below the panel (it sat on the Back button); phones drop it, it's longer than the screen
-  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.fillText('Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 512); }
+  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.textAlign = 'center'; wrapText(g, 'Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 506, W - 80, 15); }   // (v9.37.0: wrapped; one line ran past both edges)
 }
 function prepCareerVenue() {
   const m = ourMatch(), oppId = m.a === 0 ? m.b : m.a, opp = teamOf(C.stage, oppId), T = amanahTeam();

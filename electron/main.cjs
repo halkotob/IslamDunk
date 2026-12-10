@@ -138,8 +138,8 @@ function createWindow() {
   buildMenu(win);
   win.on('page-title-updated', e => e.preventDefault());   // (the window keeps its own title: Islam Dunk or Islam Dunk Demo)
   if (st.maximized) win.maximize();
-  // (Steam Deck: always fullscreen; Steam sets SteamDeck=1 there. docs/plans/steam.md, step 5)
-  if (st.fullscreen || process.env.SteamDeck === '1' || steamInfo().deck) win.setFullScreen(true);
+  // (a Steam Deck in Game Mode: fullscreen. Not in its Desktop Mode, where only a keyboard could leave it. docs/plans/steam.md, step 5)
+  if (st.fullscreen || (process.env.SteamDeck === '1' && /gamescope/i.test(process.env.XDG_CURRENT_DESKTOP || ''))) win.setFullScreen(true);
   win.once('ready-to-show', () => win.show());
   for (const ev of ['resize', 'move', 'enter-full-screen', 'leave-full-screen']) win.on(ev, () => { clearTimeout(win._st); win._st = setTimeout(() => saveState(win), 400); });
   win.on('close', () => { saveState(win); Store.flush(); });

@@ -12,6 +12,13 @@ function steamSend(ids) {
   const apis = [].concat(ids).map(id => ACH_BY_ID[id] && ACH_BY_ID[id].api).filter(Boolean);
   if (apis.length) try { STEAM.link.unlock(apis); } catch (e) {}
 }
+// On a Steam Deck the prompts are the pad's from the start (its trackpads act as a mouse, which would switch them to the
+// keyboard's): only a real key press shows the keyboard's.
+if (STEAM.deck) {
+  let dev = 'pad', keyAt = -1;
+  addEventListener('keydown', () => { keyAt = performance.now(); dev = 'kb'; }, true);   // (whichever key handler runs first)
+  Object.defineProperty(Input, 'lastDev', { configurable: true, get: () => dev, set: v => { if (v !== 'kb' || performance.now() - keyAt < 200) dev = v; } });
+}
 if (STEAM.on) {
   steamSend(Object.keys(Ach.load().un));
   const _u = Ach.unlock;

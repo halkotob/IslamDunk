@@ -176,5 +176,16 @@ Deck), security-review (the Steam bridge in the desktop app), and code-review ov
   Steam Cloud as one root path plus a Linux override and enabling it for all users, the Linux runtime, the beta
   password first, and Valve's waits in order.
 - **Store art:** no tagline on the capsules (the logo only). The content survey's other sections are drafted.
-Left as follow-ups (docs/IMPROVEMENTS.md, ST8-ST11).
+- **The demo's UI** (game-ui-ux, input-systems): locked rows are dimmed and their help line says "In the full game"
+  (it fell back to the CPU demo's caption); the card names each mode in its own words and says the progress carries
+  over "on this computer"; the help lines no longer promise HORSE, King of the Court or two players.
+- **The Deck:** the pad's prompts from the start (its trackpads act as a mouse, which switched them to the
+  keyboard's; only a real key does now); fullscreen only in Game Mode (in Desktop Mode only a keyboard could leave
+  it). `steam-deck` now audits by controller (no touch), the full game and the demo, and found the Train screen's
+  help line running past both edges (wrapped now). Text painted into a scene (door signs, a room's picture in the
+  shop) isn't UI text and isn't size-checked.
+- **plays-share** (red on main too, 2 of the last 3 runs): the link check counted every pixel a sub-pixel shift
+  moved (0.6-2.1%); a pixel now counts only if nothing within 1 px matches (0.1-0.3%), and a frame 1.5 s off must
+  differ far more (17-54%), so a wrong play is still caught.
+Left as follow-ups (docs/IMPROVEMENTS.md, ST8-ST13).
 

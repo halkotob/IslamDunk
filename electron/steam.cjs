@@ -47,7 +47,7 @@ function steamUnlock(api) {
   if (!Steam.on || typeof api !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(api) || Steam.unlocked.has(api)) return false;
   try { const ok = Steam.client.achievement.activate(api); if (ok) Steam.unlocked.add(api); return ok; } catch (e) { return false; }
 }
-function steamInfo() { return { on: Steam.on, appId: Steam.appId, deck: Steam.deck, error: Steam.on ? '' : Steam.error }; }
+function steamInfo() { return { on: Steam.on, appId: Steam.appId, deck: Steam.deck || process.env.SteamDeck === '1', error: Steam.on ? '' : Steam.error }; }   // (deck: Steam sets SteamDeck=1 there)
 function steamIpc(ipcMain) {
   ipcMain.on('steam:info', e => { e.returnValue = steamInfo(); });
   ipcMain.on('steam:unlock', (e, list) => { for (const a of [].concat(list || []).slice(0, 200)) steamUnlock(a); });

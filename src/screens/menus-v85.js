@@ -2,7 +2,7 @@
 // Lists had grown past the bottom of the screen (Quick Play had 7 entries, Settings 16). Every list
 // is now 6 entries or fewer, grouped by what you're trying to do. Groups can nest.
 //   Title:    Career • Quick Play • Online • Teams & Players • Options
-//   Quick Play: Play a game ▸ (1 player, 2 players co-op, 3 on 3) • Barakah Run • Mini games •
+//   Quick Play: Play a game ▸ (1 player, 2 players ▸, 3 on 3, Tournament, League) • Barakah Run • Mini games •
 //               Daily challenges ▸ • Tutorial
 //   Options:  Profile • Settings • Extras ▸ (Fun modes, Achievements, Personal bests) • How to play • About
 //   Settings: Game • Controls & camera • Sound & display, each opening its own short list

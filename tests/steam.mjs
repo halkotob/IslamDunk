@@ -5,9 +5,10 @@
 //               each opens the In the full game card (Get the full game opens the store); 1 player plays with the first
 //               4 teams; Lightning is the one mini game; the tutorial starts; a career by the story bot plays Chapter 0
 //               and reaching Chapter 1 ends on the demo's card at the title; the full game (no ?demo) is unchanged
-//   steam-deck  (full tier) every screen of the phone audit at the Steam Deck's 1280x800: no text under 11 CSS px (Valve
-//               asks 9 at least, 12 recommended; the game's smallest is 11 logical px, 14.7 on the Deck), nothing past
-//               an edge, no tap targets on top of each other, no errors (Deck Verified, docs/plans/steam.md step 5)
+//   steam-deck  (full tier) every screen of the phone audit at the Steam Deck's 1280x800, played by controller (no touch,
+//               the pad's prompts), the full game and the demo: no text under 11 CSS px (Valve asks 9 at least, 12
+//               recommended; the game's smallest is 11 logical px, 14.7 on the Deck), nothing past an edge, no errors
+//               (Deck Verified, docs/plans/steam.md step 5)
 import { STORY_HELPERS } from './story-setup.js';
 import { auditPhone, MIN_CSS_PX } from './phone-audit.mjs';
 export function steamTests({ newContext, open }) {
@@ -57,9 +58,13 @@ export function steamTests({ newContext, open }) {
     return { ok, detail: [JSON.stringify(r), ...errs] };
   };
   T['steam-deck'] = async ({ browser, base }) => {
-    const { out, errs } = await auditPhone(browser, base, { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-    const bad = out.flatMap(s => s.found.map(f => s.name + ': ' + f.kind + (f.text ? ' "' + String(f.text).slice(0, 40) + '"' : '')));
-    return { ok: out.length >= 80 && !bad.length && !errs.length, detail: [`${out.length} screens at 1280x800, text at least ${MIN_CSS_PX} CSS px`, ...bad.slice(0, 20), ...errs] };
+    const deck = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, runs = {};
+    for (const [k, q] of [['full', '?net=loop&lat=0&room=audit'], ['demo', '?net=loop&lat=0&room=audit&demo=1']]) runs[k] = await auditPhone(browser, base, deck, { query: q, input: 'pad' });
+    const bad = [], errs = [];
+    const unreachable = [];   // (the demo can't reach a career past Chapter 0: those setups fail there, listed, not failures)
+    for (const [k, r] of Object.entries(runs)) { for (const e of r.errs) (k === 'demo' && /setup failed/.test(e) ? unreachable : errs).push(k + ': ' + e); for (const s of r.out) for (const f of s.found) bad.push(`${k} ${s.name}: ${f.kind}${f.text ? ' "' + String(f.text).slice(0, 50) + '"' : ''}`); }
+    return { ok: runs.full.out.length >= 80 && runs.demo.out.length >= 80 && !bad.length && !errs.length,
+      detail: [`${runs.full.out.length} screens (full game) and ${runs.demo.out.length} (demo) at 1280x800 by controller, text at least ${MIN_CSS_PX} CSS px`, ...bad.slice(0, 30), ...errs.slice(0, 10), ...(unreachable.length ? ['not reachable in the demo: ' + unreachable.join('; ')] : [])] };
   };
   return T;
 }

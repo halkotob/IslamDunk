@@ -17,8 +17,10 @@ function demoStore() {
   try { const n = window.islamDunkNative; if (n && n.store) { n.store(); return; } } catch (e) {}
   try { window.open('https://store.steampowered.com/search/?term=Islam%20Dunk', '_blank'); } catch (e) {}
 }
+const DEMO_WHAT = { '2 players': 'Playing with a friend on this device is', '3 on 3': '3 on 3 is', 'Tournament': 'Tournaments are', 'League': 'Leagues are',
+  'Barakah Run': 'Barakah Run is', 'Daily challenges': 'The daily challenges are', 'Online': 'Online play is', 'Teams & Players': 'Making your own teams and players is' };
 function demoWall(what) {
-  askConfirm({ title: 'In the full game', text: what + ' is in the full game of Islam Dunk. Everything you do in the demo carries over to it.',
+  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. What you do in the demo carries over to the full game on this computer.',
     yes: ['Get the full game', demoStore], no: ['Back'] });
 }
 function demoChapter() { const m = /^C(\d+)\./.exec((typeof C !== 'undefined' && C && C.story && C.story.at) || ''); return m ? +m[1] : 0; }
@@ -29,6 +31,10 @@ function demoStoryEnd() {
 }
 if (DEMO) {
   MINI_GAMES.length = 1;                                   // Lightning
+  Object.assign(MENU_HELP, {                               // (the menus' help lines say what the demo has)
+    'Quick Play': 'A game against the CPU, Lightning, or the tutorial.',
+    'Play a game': 'One game against the CPU. Two players, 3 on 3, tournaments and leagues are in the full game.',
+    'Mini games': 'Lightning. HORSE and King of the Court are in the full game.' });
   {
     const _tm = TITLE_MENU;
     const lock = list => list.map(e => {

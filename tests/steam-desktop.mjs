@@ -24,6 +24,7 @@ async function run(appId, o = {}) {
   const userData = o.userData || fs.mkdtempSync(path.join(os.tmpdir(), 'islamdunk-steam-')), dir = o.dir || DIR, exe = o.exe || 'islam-dunk';
   const env = { ...process.env, ISLAMDUNK_USER_DATA: userData }; delete env.ISLAMDUNK_DEV_URL; delete env.SteamAppId; delete env.ISLAMDUNK_STEAM_APPID;
   if (appId) env.ISLAMDUNK_STEAM_APPID = String(appId);
+  Object.assign(env, o.env || {});
   const root = typeof process.getuid === 'function' && process.getuid() === 0, noSb = !PACKAGED ? root : (root || !fs.existsSync(path.join(dir, 'chrome-sandbox')));
   const args = noSb ? ['--no-sandbox'] : [];
   const app = await electron.launch(PACKAGED ? { executablePath: path.join(dir, exe), args, env } : { args: [ROOT, ...args], env, cwd: ROOT });
@@ -31,7 +32,7 @@ async function run(appId, o = {}) {
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen !== undefined, null, { timeout: 30000 });
   const title = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle());
-  if (o.page) { const v = await p.evaluate(o.page); await new Promise(res => setTimeout(res, 800)); await app.close(); if (!o.userData) fs.rmSync(userData, { recursive: true, force: true }); return { title, v, errs }; }
+  if (o.page) { const v = o.drive ? await o.drive(p) : await p.evaluate(o.page); await new Promise(res => setTimeout(res, 800)); await app.close(); if (!o.userData) fs.rmSync(userData, { recursive: true, force: true }); return { title, v, errs }; }
   const r = await p.evaluate(() => {
     const info = window.islamDunkNative && window.islamDunkNative.steam ? window.islamDunkNative.steam.info() : null;
     newMatch(TEAMS[0], TEAMS[1], { humans: [], fmt: { format: 'quarters', len: 30 } }); for (let n = 0; n < 600; n++) updateMatch(STEP);
@@ -45,6 +46,16 @@ async function run(appId, o = {}) {
 const a = await run(null);
 check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.error === 'no App ID' && !a.page.on && a.steps && a.unlocked && !a.threw && !a.errs.length, JSON.stringify(a));
 const b = await run(480);
+// a Steam Deck (Steam sets SteamDeck=1): the pad's prompts from the start, a trackpad (mouse) click keeps them, a key press
+// shows the keyboard's
+const k = await run(null, { env: { SteamDeck: '1' }, page: true, drive: async p => {
+  const at0 = await p.evaluate(() => [Input.lastDev, window.islamDunkNative.steam.info().deck]);
+  const b = await p.evaluate(() => { const r = document.getElementById('game').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await p.mouse.click(b[0], b[1]); await new Promise(r => setTimeout(r, 150)); const afterMouse = await p.evaluate(() => Input.lastDev);
+  await p.keyboard.press('ArrowDown'); await new Promise(r => setTimeout(r, 150)); const afterKey = await p.evaluate(() => Input.lastDev);
+  return { start: at0[0], deck: at0[1], afterMouse, afterKey }; } });
+check('Steam Deck: the pad\'s prompts from the start and after a trackpad click; a key shows the keyboard\'s',
+  k.v.deck && k.v.start === 'pad' && k.v.afterMouse === 'pad' && k.v.afterKey === 'kb' && !k.errs.length, JSON.stringify(k));
 const DEMO_DIR = path.join(ROOT, 'release/steam/demo/linux-unpacked');
 if (PACKAGED && fs.existsSync(path.join(DEMO_DIR, 'islam-dunk-demo'))) {
   const shared = fs.mkdtempSync(path.join(os.tmpdir(), 'islamdunk-demo-'));
