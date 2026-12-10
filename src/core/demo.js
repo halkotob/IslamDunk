@@ -11,7 +11,7 @@ const DEMO = (() => {
   try { return /[?&]demo=1(&|$)/.test(location.search); } catch (e) { return false; }
 })();
 const DEMO_TEAMS = 4;                                      // Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam: one of each tier and two Solid
-const DEMO_LOCK = /^(2 players|3 on 3|Tournament|League|Barakah Run|Daily challenges|Online|Teams & Players)/;
+const DEMO_LOCK = /^(2 players$|3 on 3|Tournament|League|Barakah Run|Daily challenges|Online|Teams & Players)/;
 function demoStore() {
   SFX.blip && SFX.blip();
   try { const n = window.islamDunkNative; if (n && n.store) { n.store(); return; } } catch (e) {}

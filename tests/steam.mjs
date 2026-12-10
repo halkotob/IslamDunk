@@ -47,7 +47,7 @@ export function steamTests({ newContext, open }) {
     r.career = await p.evaluate(() => { goTitle(); window.__sNew('Demo'); const path = window.__sRun('C1.1'); return { path, at: C.story.at, screen: Game.screen, card: Game.confirm && Game.confirm.title }; });
     r.careerAgain = await p.evaluate(() => { Game.confirm = null; careerHub(); return { screen: Game.screen, card: Game.confirm && Game.confirm.title }; });
     await ctx.close();
-    const want = ['2 players co-op', '2 players versus', '2 players head to head (1 on 1)', '3 on 3 (beta)', 'Tournament', 'League', 'Barakah Run', 'Daily challenges', 'Online', 'Teams & Players'];
+    const want = ['2 players', '3 on 3 (beta)', 'Tournament', 'League', 'Barakah Run', 'Daily challenges', 'Online', 'Teams & Players'];
     const ok = r.demo && !r.fullDemo[0] && r.fullDemo[1] === 3 && r.fullDemo[2] >= 8 && !r.fullMenu.includes('full game')
       && want.every(w => r.locked.includes(w + ' · full game')) && r.locked.length === want.length
       && r.card.title === 'In the full game' && r.card.yes === 'Get the full game' && r.card.no === 'Back' && r.card.opened.length === 1 && /store\.steampowered\.com/.test(r.card.opened[0]) && r.card.closed
