@@ -53,14 +53,19 @@ ipcMain.on('app:store', () => steamStore(shell));
 
 // ------------------------------------------------------------------ save file store
 const Store = {
-  dir: null, file: null, data: null, timer: null, backedUp: false,
+  dir: null, file: null, data: null, timer: null, backedUp: false, written: '', fails: 0, told: false,
+  STAMP: 'islamdunk.saveStamp.' + EDITION,              // the page's write stamp (renderer-bridge.js), one per edition
   init() {
     this.dir = path.join(app.getPath('userData'), 'saves');
     this.file = path.join(this.dir, EDITION === 'demo' ? 'islamdunk-demo-save.json' : 'islamdunk-save.json');
     fs.mkdirSync(this.dir, { recursive: true });
     // a save written by a newer version of the game (Steam Cloud from another computer that updated first, or going
     // back to an older build): never overwritten. This copy plays on without saving and says so (ST8).
-    for (const f of [this.file, this.file + '.bak']) { const v = this.newerThanMe(f); if (v) { this.newer = v; this.locked = true; return; } }
+    // (.bak only when the main file can't be read: a newer .bak beside a good file of ours is just an old backup)
+    for (const f of [this.file, this.file + '.bak']) { const v = this.newerThanMe(f); if (v) { this.newer = v; this.locked = true; return; } if (this.read(f)) break; }
+    // what this install last wrote (its write stamp), kept beside the save but outside Steam Cloud's pattern: the page's
+    // own copy may win over the file only if the file still holds that write (renderer-bridge.js)
+    try { this.written = JSON.parse(fs.readFileSync(this.file + '.written', 'utf8')).stamp || ''; } catch (e) { this.written = ''; }
     this.data = this.read(this.file) || this.read(this.file + '.bak');   // fall back to the backup if the main file is damaged
     // the full game's first start on a computer that has the demo: it begins with the demo's progress (S11)
     if (!this.data && EDITION === 'full' && !fs.existsSync(this.file)) { const d = this.read(path.join(this.dir, 'islamdunk-demo-save.json')); if (d) { this.data = d; this.imported = true; this.later(); } }
@@ -83,14 +88,17 @@ const Store = {
       const tmp = this.file + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(this.data));
       fs.renameSync(tmp, this.file);                    // atomic replace
-      if (this.failed) { this.failed = ''; }
+      const st = this.data.items[this.STAMP] || '';
+      if (st !== this.written) { try { fs.writeFileSync(this.file + '.written', JSON.stringify({ stamp: st })); this.written = st; } catch (e) {} }
+      this.failed = ''; this.fails = 0;
     } catch (e) {
-      // (the game keeps its progress in localStorage and the bridge marks each write, so the next start keeps the newer
-      // of the two: renderer-bridge.js. The player is told once a session, so they can free space or fix the folder.)
+      // (the game keeps its progress in localStorage, so the next start keeps it: renderer-bridge.js. A file held for a
+      // moment, by antivirus or the Steam client on Windows, is tried again in 2 s; only 3 failures in a row are
+      // reported, and once a session, so the player can free space or fix the folder.)
       console.error('save failed', e);
-      const why = (e && (e.code || e.message)) || String(e);
-      if (!this.failed && !this.quitting && this.onFail) this.onFail(why);
-      this.failed = why;
+      this.failed = (e && (e.code || e.message)) || String(e);
+      if (++this.fails >= 3 && !this.told && !this.quitting && this.onFail) { this.told = true; this.onFail(this.failed); }
+      if (!this.quitting) { clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 2000); }
     }
   },
 };
@@ -99,7 +107,7 @@ ipcMain.on('store:set', (e, k, v) => { if (typeof k === 'string' && typeof v ===
 ipcMain.on('store:remove', (e, k) => { if (typeof k === 'string') Store.remove(k); });
 ipcMain.on('store:replace', (e, items) => { if (items && typeof items === 'object') Store.replace(items); });
 ipcMain.on('store:path', e => { e.returnValue = Store.file; });
-ipcMain.on('store:state', e => { e.returnValue = { locked: !!Store.locked, newer: Store.newer || 0, failed: Store.failed || '' }; });
+ipcMain.on('store:state', e => { e.returnValue = { locked: !!Store.locked, newer: Store.newer || 0, failed: Store.failed || '', written: Store.written || '', stampKey: Store.STAMP }; });
 
 // ------------------------------------------------------------------ window state
 const statePath = () => path.join(app.getPath('userData'), 'window.json');

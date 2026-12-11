@@ -47,7 +47,8 @@ id). `src/pass.js` has the details; `test/pass.test.mjs` runs it against a fake 
 
 `GET /ice` also accepts a pass in the `X-Islamdunk-Pass` header, from any origin (the desktop app's page is
 `file://`). With `ICE_NEEDS_PASS = "1"` it gives TURN credentials only with a pass: set that once only owners play
-online (S9, when the web page is locked).
+online (S9, when the web page is locked), and only once every store build that plays online gets passes: until then
+it takes the relay away from the builds that have none (the phone builds today).
 
 ### Turning it on (once Valve gives the App ID)
 

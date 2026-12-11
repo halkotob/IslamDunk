@@ -19,8 +19,10 @@ if (!fs.existsSync(PAGE)) { console.error('steam-shots: build the web version fi
 fs.mkdirSync(OUT, { recursive: true });
 
 // [file name, phone-audit screen] in store order; 'dunk' is the live game
-const SHOTS = [['dunk'], ['trivia', 'match: hikmah challenge'], ['career-story', 'story: walk'], ['online-lobby', 'lobby: shoot-around'],
-  ['barakah-run', 'barakah run'], ['tournament', 'tournament bracket'], ['career-hub', 'hub']];
+// (9.39.0 review: gameplay first, menus last. Valve wants the shots to be mostly the game being played.)
+const SHOTS = [['dunk'], ['power-up', 'match: hikmah correct'], ['trivia', 'match: hikmah challenge'], ['story-musalla', 'story: musalla'],
+  ['story-gym', 'story: walk'], ['masjid', 'masjid'], ['dunk-lab', 'dunk lab'], ['daily-scenario', 'daily scenario'], ['online-lobby', 'lobby: shoot-around'],
+  ['career-bracket', 'cbracket']];
 
 const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; const f = u === '/' ? PAGE : path.join(ROOT, 'assets', u);
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
@@ -34,7 +36,7 @@ const fresh = async () => {
   await p.goto(`http://127.0.0.1:${srv.address().port}/?nowelcome=1`);
   await p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen !== undefined);
   await p.evaluate(() => Promise.all([document.fonts.load('70px "Lilita One"'), new Promise(r => setTimeout(r, 400))]));
-  await p.waitForFunction(() => Game.screen === 'title', null, { timeout: 5000 }).catch(() => {});   // (past the logo splash)
+  await p.waitForFunction(() => Game.screen === 'title', null, { timeout: 15000 });   // (past the logo splash)
   await p.evaluate(() => goTitle());
   return p;
 };
@@ -68,7 +70,11 @@ for (const [name, screen] of SHOTS) {
     await p.evaluate(s[1]);
     await p.evaluate(() => { Input.touchMode = false; Input.lastDev = 'kb'; });
   }
-  await p.waitForTimeout(name === 'dunk' ? 700 : 4500);   // (menus: past the achievement and level-up toasts)
+  await p.evaluate(() => { if (typeof _achQ !== 'undefined') _achQ.length = 0; });   // (no achievement toasts from the setup)
+  await p.waitForTimeout(name === 'dunk' ? 700 : 4500);   // (menus: past the level-up toasts)
+  await p.evaluate(() => { if (typeof _achQ !== 'undefined') _achQ.length = 0; });
+  await p.waitForTimeout(100);
+  if (await p.evaluate(() => Game.screen === 'splash' || Game.screen === 'title')) errs.push(name + ': the shot is of the ' + await p.evaluate(() => Game.screen));
   await shoot(p, name);
   await p.close();
 }

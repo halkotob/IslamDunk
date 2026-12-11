@@ -34,6 +34,8 @@ export function gameScript(root) {
 // Firebase SDK, talks only to Firebase and the relay Worker, and loads no frames or plugins. (The web build has none:
 // GitHub Pages can't send headers, and claude.ai frames it.) Online peers send data, never code; this keeps it so.
 export const DESKTOP_HOSTS = {
+  // (wildcards: the database moves a connection to an s-*.firebaseio.com host; there's no 'unsafe-eval', so a JSONP
+  // callback can't be turned into code)
   script: ['https://www.gstatic.com', 'https://*.firebaseio.com'],            // the Firebase SDK; its long-polling fallback
   connect: ['https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.googleapis.com', 'https://islamdunk-ice.islamdunk.workers.dev'],
 };
@@ -58,6 +60,7 @@ export function pageHtml(root, { electron = false } = {}) {
   let html = shell.replace(PLACEHOLDER, () => gameScript(root));
   if (electron) {
     const bridge = fs.readFileSync(path.join(root, 'electron/renderer-bridge.js'), 'utf8');
+    if (!html.includes('<script>\n') || !html.includes('<head>\n')) throw new Error('web/index.html: <head> or <script> not on a line of its own (CRLF line endings?): no save bridge or CSP');
     html = html.replace('<script>\n', () => '<script>\n' + bridge + '</script>\n<script>\n');   // bridge runs first
     html = html.replace('<head>\n', () => '<head>\n' + desktopCsp(html) + '\n');
   }

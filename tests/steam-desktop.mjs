@@ -71,7 +71,7 @@ check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.erro
   fs.writeFileSync(file, future);
   const n = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => { localStorage.setItem('islamdunk.st8', 'a'); Ach.unlock('first_dunk'); return { state: window.islamDunkNative.storage.state(), runs: Game.screen !== undefined }; } });
   const untouched = fs.readFileSync(file, 'utf8') === future && !fs.existsSync(file + '.bak');
-  const noStamp = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.saveStamp') });
+  const noStamp = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.saveStamp.full') });
   n.v.stamp = noStamp.v;
   check('save file: one from a newer version is left as it is (the game runs, saves nothing)', n.v.state.locked && n.v.state.newer === 2 && n.v.runs && untouched && !n.v.stamp && !n.errs.length, JSON.stringify(Object.assign({ untouched }, n.v)));
   // a good save, then a session whose writes fail (the .tmp path is a folder), then a start with writing fixed
@@ -85,6 +85,17 @@ check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.erro
   const f2 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: async () => { const v = localStorage.getItem('islamdunk.st8'); await new Promise(r => setTimeout(r, 700)); return v; } });
   const healed = JSON.parse(fs.readFileSync(file, 'utf8')).items['islamdunk.st8'];
   check('save file: writes that failed (reported) don\'t lose the session: the next start keeps it and writes it back', !!f1.v.failed && stale !== 'new' && f2.v === 'new' && healed === 'new' && !f2.errs.length, JSON.stringify({ failed: f1.v.failed, fileAfterFail: stale, nextStart: f2.v, fileAfter: healed }));
+  // the file changed elsewhere (Steam Cloud from another computer, whose clock may be hours behind): the file wins,
+  // even though this page has later writes
+  fs.writeFileSync(file, JSON.stringify({ v: 1, items: { 'islamdunk.st8': 'cloud', 'islamdunk.saveStamp.full': '1000' } }));
+  const c1 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.st8') });
+  check('save file: a file changed on another computer wins over this page, whatever the clocks say', c1.v === 'cloud', JSON.stringify({ page: c1.v }));
+  // the demo and the full game share the page's storage: a demo session doesn't overwrite the full game's save
+  await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: async () => { localStorage.setItem('islamdunk.st8', 'full'); await new Promise(r => setTimeout(r, 700)); } });
+  await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1', ISLAMDUNK_EDITION: 'demo' }, page: async () => { localStorage.setItem('islamdunk.st8', 'demo'); await new Promise(r => setTimeout(r, 700)); } });
+  const c2 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.st8') });
+  const fileNow = JSON.parse(fs.readFileSync(file, 'utf8')).items['islamdunk.st8'];
+  check('save file: a demo session in between leaves the full game\'s save as it was', c2.v === 'full' && fileNow === 'full', JSON.stringify({ page: c2.v, file: fileNow }));
   fs.rmSync(ud, { recursive: true, force: true });
 }
 const b = await run(480);

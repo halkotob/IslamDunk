@@ -30555,7 +30555,8 @@ RBN.modes.add('kotc');
 // web page) and is enough for a two-player game with no ranked play.
 const ONLINE_PASS_KEY = '';    // the Worker's public key (raw Ed25519, base64url): node worker/ice/scripts/pass-keys.mjs
 const Pass = {
-  state: 'idle', why: '', mine: null, p: null, seen: new Map(), wanted: null, sent: '',
+  state: 'idle', why: '', mine: null, p: null, seen: new Map(), wanted: null, sent: '', skew: 0, tried: 0,
+  now() { return Date.now() + this.skew; },               // the Worker's clock (a player's clock can be hours off)
   key() { return (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_KEY) || ONLINE_PASS_KEY; },
   native() { return typeof window !== 'undefined' && window.islamDunkNative || null; },
   need() {
@@ -30564,20 +30565,23 @@ const Pass = {
     const n = this.native();
     return !!(n && n.storeBuild);
   },
-  have() { return !!(this.mine && this.mine.exp * 1000 > Date.now() + 60000); },
+  have() { return !!(this.mine && this.mine.exp * 1000 > this.now() + 60000); },
   // ask the store (through the desktop app) for our pass; resolves when it's known
-  get() {
-    if (this.have()) { this.state = 'ok'; return Promise.resolve(true); }
+  get(renew) {
+    if (this.have() && !renew) { this.state = 'ok'; return Promise.resolve(true); }
     if (this.p) return this.p;
-    this.state = 'pending'; this.why = '';
+    if (!renew) { this.state = 'pending'; this.why = ''; }
+    this.tried = Date.now();
     const n = this.native();
     const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) || null;
     this.p = Promise.resolve().then(() => src ? src() : { error: 'no-store' })
+      .then(r => { if (r && +r.now > 0) this.skew = +r.now * 1000 - Date.now(); return r; })
       .then(r => r && typeof r.pass === 'string' && r.exp > 0 ? this.check(r.pass, true).then(ok => ok ? r : { error: 'bad-pass' }) : r || { error: 'none' })
       .catch(() => ({ error: 'error' }))
       .then(r => {
         this.p = null;
         if (r && r.pass) { this.mine = { pass: r.pass, exp: +r.exp }; this.state = 'ok'; return true; }
+        if (renew && this.have()) return true;                // (a failed renewal keeps the pass we have)
         this.state = 'fail'; this.why = String((r && r.error) || 'error').slice(0, 40); return false;
       });
     return this.p;
@@ -30596,7 +30600,7 @@ const Pass = {
     }
     return wait ? e.p.then(() => this.live(e)) : null;
   },
-  live(e) { return e.ok && e.exp * 1000 > Date.now(); },
+  live(e) { return e.ok && e.exp * 1000 > this.now() - 5 * 60000; },   // (5 minutes' slack, as the Worker allows)
   okPres(p) { return !!p && this.check(p.ps) === true; },
   pendingPres(p) { return !!p && typeof p.ps === 'string' && this.check(p.ps) === null; },
   // the message for a status ('mypass' while we fetch ours, 'needpass' when the host turned us away, 'hostpass' when
@@ -30654,10 +30658,11 @@ async function passVerify(pass, publicKey) {
   const _ht = Net.hostTick;
   Net.hostTick = function (rdt) {
     if (!Pass.need()) return _ht.apply(this, arguments);
-    const peers = this.peers, code = this.code, turned = [];
+    const peers = this.peers, code = this.code, turned = [], admitted = this.guestPeer;
     this.peers = function () {
       return peers.call(this).filter(p => {
         if (p.sameTab || !(p.presence && p.presence.role === 'guest' && p.presence.join === code)) return true;
+        if (p.peer === admitted) return true;                  // (checked when it came in; a pass running out mid-game doesn't drop it)
         if (Pass.okPres(p.presence)) return true;
         if (!Pass.pendingPres(p.presence)) turned.push(p.peer);
         return false;
@@ -30672,12 +30677,15 @@ async function passVerify(pass, publicKey) {
   const _nu = Net.update;
   Net.update = function (rdt) {
     _nu.apply(this, arguments);
+    if (Pass.need() && Pass.mine && !Pass.p && Pass.mine.exp * 1000 - Pass.now() < 45 * 60000 && Date.now() - Pass.tried > 60000) Pass.get(true);   // renew well before it runs out
     if (this.role && Pass.have() && Pass.sent !== Pass.mine.pass && Pass.need()) { Pass.sent = Pass.mine.pass; this.setP({ ps: Pass.sent }); }   // a renewed pass
     if (this.role !== 'guest') return;
     const h = this.hostPeer(), hp = h && h.presence, me = this.myPeer();
     if (!hp) return;
     if (Array.isArray(hp.pn) && me && hp.pn.includes(me)) return turnAway('needpass');
-    if (Pass.need() && !Pass.okPres(hp) && !Pass.pendingPres(hp)) return turnAway('hostpass');
+    if (this._hostOk === h.peer) return;                     // (checked once; its pass running out later doesn't matter)
+    if (Pass.need() && Pass.okPres(hp)) { this._hostOk = h.peer; return; }
+    if (Pass.need() && !Pass.pendingPres(hp)) return turnAway('hostpass');
   };
   const _dw = drawNetWait;
   drawNetWait = function (g) {

@@ -65,11 +65,11 @@ export default {
     const asksPass = /(^|,)\s*x-islamdunk-pass\s*(,|$)/i.test(request.headers.get('Access-Control-Request-Headers') || '');
     if (request.method === 'OPTIONS') { const o = origin || (asksPass && rawOrigin) || null; return new Response(null, { status: o ? 204 : 403, headers: cors(o) }); }
     if (request.method !== 'GET') return json(405, { error: 'method' }, origin);
+    if (await limited(env, ip)) return json(429, { error: 'rate limited' }, origin || rawOrigin || null);   // (before the pass check: that costs a signature check)
     const pass = await passOf(request, env);
     if (pass) origin = rawOrigin || null;              // an owner's app: any origin (the desktop app's page is file://, Origin "null")
     else if (env.ICE_NEEDS_PASS === '1') return json(403, { error: 'pass' }, origin);
     if (!origin && !pass) return json(403, { error: 'origin' }, null);
-    if (await limited(env, ip)) return json(429, { error: 'rate limited' }, origin);
     if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return json(503, { error: 'not configured' }, origin);
     const ttl = Math.max(600, Math.min(86400, +env.TTL || 3600));
     let r;
