@@ -27,6 +27,8 @@
 //   online-fb    Firebase adapter (fake SDK): lobby -> game -> lobby
 //   noor         v8.6.1 Noor power-ups: choice of 3 (least recently used), each of the 6 applies and expires,
 //                a wrong answer gives nothing, Barakah Run stacking; turnovers by cause and the TOV column
+//   mobile-webkit, rb-touch-webkit (v9.37.0, Q2) the same two tests in WebKit (Safari's and the iPhone app's engine) at
+//                the iPhone 15 size; CI installs WebKit, locally they're skipped until `npx playwright install webkit`
 //   mobile       iPhone landscape layout (and upright: only the turn-sideways card), touch controls, the Hikmah challenge (fits; a tap on the right answer gives a power-up), no errors
 //                plus the v8.6.2 phone text audit (tests/phone-audit.mjs) at iPhone landscape and 667x300
 //   v867         v8.6.7: seeded inbounds never go back to the inbounder; turbo colour and card fade flip at most once a
@@ -73,7 +75,7 @@
 //                keyboard, pad, touch); Share (a phone profile with Web Share, the download, the link). rb-plays: saves on one
 //                phone during a rollback match, no desync
 // Every test fails on any uncaught page error.
-import { chromium, devices } from 'playwright';
+import { chromium, webkit, devices } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,6 +87,7 @@ import { FAKE_PAD_INIT } from './fake-pad.js';
 import { STUDIO_TESTS } from './studio.mjs';
 import { STUDIO_PHONE_TESTS } from './studio-phone.mjs';
 import { LANDSCAPE_TESTS } from './landscape.mjs';
+import { IOS_APP_TESTS } from './ios-app.mjs';
 import { leagueTests } from './league.mjs';
 import { netTests } from './net.mjs';
 import { rollbackTests } from './rollback.mjs';
@@ -1523,9 +1526,9 @@ T['online-fb'] = ({ browser, base }) => onlineFlow(browser, base, { games: ['vs'
 T['online-custom'] = ({ browser, base }) => onlineFlow(browser, base, { query: '?net=loop&lat=30&jit=5&room=c', games: ['vs', 'co', 'one'], custom: true });
 T['online-server'] = ({ browser, base }) => onlineFlow(browser, base, { query: '?net=loop&p2p=0&lat=60&jit=15&room=srv', games: ['vs', 'one', 'co', 'lightning', 'horse', 'kotc'], noor: true });   // v9.10: every game on the server path (compact snapshots)
 
-T['mobile'] = async ({ browser, base, tier }) => {
+T['mobile'] = async ({ browser, base, tier, phones }) => {
   const detail = []; let ok = true;
-  for (const [name, dev] of [['iPhone 13 landscape', devices['iPhone 13 landscape']], ['iPhone 13 portrait', devices['iPhone 13']]]) {
+  for (const [name, dev] of phones || [['iPhone 13 landscape', devices['iPhone 13 landscape']], ['iPhone 13 portrait', devices['iPhone 13']]]) {
     const errs = [], ctx = await newContext(browser, { device: dev }), p = await open(ctx, base + '/', errs, name);
     await p.evaluate(() => { Input.touchMode = true; newMatch(TEAMS[0], TEAMS[1], { humans: [{ team: 0, slot: 0, pad: 0 }] }); Game.screen = 'play'; Game.paused = false; });
     await sleep(1200);
@@ -1533,9 +1536,12 @@ T['mobile'] = async ({ browser, base, tier }) => {
     // v9.19.0: the Hikmah challenge on a phone: a real tap on the right answer, and the power-up comes at once (no picker)
     await p.evaluate(() => { const me = M.players[0]; for (const q of M.players) { q.nfx = null; q.boost = 0; } openTrivia(me); });
     await sleep(300);
-    const right = await p.evaluate(() => { const c = canvas.getBoundingClientRect(), sx = c.width / W, sy = c.height / H, i = Game.trivia.order.indexOf(0);
-      const q = Game.rects.filter(q => q.w === 560 && q.h === 40)[i]; return q ? { x: c.left + (q.x + q.w / 2) * sx, y: c.top + (q.y + q.h / 2) * sy, inside: q.x >= 0 && q.x + q.w <= W && q.y >= 0 && q.y + q.h <= H } : null; });
+    // (v9.37.0: WebKit on a slow CI runner can draw the card a frame or two later; wait for its answer rows. Rounded match, and a note when they never come)
+    await p.waitForFunction(() => Game.trivia && Game.rects.filter(q => Math.round(q.w) === 560 && Math.round(q.h) === 40).length >= 2, null, { timeout: 5000 }).catch(() => {});
+    const right = await p.evaluate(() => { const c = canvas.getBoundingClientRect(), sx = c.width / W, sy = c.height / H, i = Game.trivia ? Game.trivia.order.indexOf(0) : -1;
+      const q = Game.rects.filter(q => Math.round(q.w) === 560 && Math.round(q.h) === 40)[i]; return q ? { x: c.left + (q.x + q.w / 2) * sx, y: c.top + (q.y + q.h / 2) * sy, inside: q.x >= 0 && q.x + q.w <= W && q.y >= 0 && q.y + q.h <= H } : null; });
     r.answerFits = !!right && right.inside;
+    if (!r.answerFits) r.answerWhy = await p.evaluate(() => ({ trivia: !!Game.trivia, screen: Game.screen, rows: Game.rects.filter(q => q.w > 300).slice(0, 6).map(q => [q.x, q.y, q.w, q.h].map(v => +v.toFixed(1))) }));
     if (right && !name.includes('portrait')) { await p.touchscreen.tap(right.x, right.y);
       await p.waitForFunction(() => !Game.trivia, null, { timeout: 10000 }).catch(() => {});   // (the reveal closes after 1.8 s of game time)
       r.given = await p.evaluate(() => { const me = M.players[0]; return !Game.trivia && (noorActive(me) || (me.mate && me.mate.boost > 0)); }); }
@@ -2045,6 +2051,20 @@ Object.assign(T, replayTests({ newContext, open }));   // v9.33.0 save any play,
 Object.assign(T, STUDIO_TESTS);   // the Review Studio (tests/studio.mjs)
 Object.assign(T, STUDIO_PHONE_TESTS);   // v9.21.1 the Studio on a phone (tests/studio-phone.mjs)
 Object.assign(T, LANDSCAPE_TESTS);   // v9.34.0 landscape only: the turn-sideways card holds the game (tests/landscape.mjs)
+Object.assign(T, IOS_APP_TESTS);   // v9.37.0 the iPhone app's web side with faked native plugins (tests/ios-app.mjs)
+// v9.37.0 (Q2): the iPhone's engine. `mobile` and `rb-touch` again, in WebKit, at the iPhone 15 size (each launches and
+// closes its own WebKit). In CI WebKit is installed and must run; on a machine without it they pass as skipped.
+for (const n of ['mobile', 'rb-touch']) T[n + '-webkit'] = async a => {
+  let wk = null;
+  try { wk = await webkit.launch(); } catch (e) {
+    return process.env.CI ? { ok: false, detail: ['WebKit is not installed: ' + String(e.message).split('\n')[0]] } : { ok: true, detail: ['skipped: WebKit is not installed here (npx playwright install webkit)'] };
+  }
+  try {
+    return await T[n](Object.assign({}, a, { browser: wk, webkit: true,
+      phones: [['iPhone 15 landscape (WebKit)', devices['iPhone 15 landscape']], ['iPhone 15 portrait (WebKit)', devices['iPhone 15']]],
+      device: devices['iPhone 15 landscape'] }));
+  } finally { await wk.close(); }
+};
 
 // ------------------------------------------------------------------ runner
 // v9.17.2: two tiers and parallel workers.
@@ -2068,7 +2088,7 @@ const HEAVY = new Set([
   'gamepad', 'phase5', 'career', 'v95', 'v99', 'plays-share',   // (v9.33.0: plays-share records two videos in real time and opens four pages)
   // the online tests that have to run alone (SERIAL), except rb-one, rb-fun and rb-freeze
   'rb-same', 'rb-determinism', 'rb-flow', 'rb-rollback', 'rb-taunt', 'rb-online', 'rb-resync', 'rb-settings',
-  'rb-touch', 'rb-plays', 'rb-slow', 'rb-lightning', 'rb-horse', 'rb-brun', 'rb-kotc', 'rb-sounds', 'rb-linkdrop', 'rb-hostile', 'phone-text-size', 'rb-holdtap', 'nav-census', 'fouls-kept', 'net-rate', 'net-modes', 'net-version', 'net-report', 'online-fb', 'online-room', 'online-custom']);
+  'rb-touch', 'rb-touch-webkit', 'mobile-webkit', 'ios-smoke', 'rb-plays', 'rb-slow', 'rb-lightning', 'rb-horse', 'rb-brun', 'rb-kotc', 'rb-sounds', 'rb-linkdrop', 'rb-hostile', 'phone-text-size', 'rb-holdtap', 'nav-census', 'fouls-kept', 'net-rate', 'net-modes', 'net-version', 'net-report', 'online-fb', 'online-room', 'online-custom']);
 // alone, after the parallel batch: frame-rate and speed checks, and the rollback and real-time online tests, which a
 // busy CPU makes desync (9.17.2 on 2 workers: rb-settings, rb-touch and rb-one each repaired 1-3 desyncs they don't alone)
 const SERIAL = new Set(['rb-slow', 'rb-freeze', 'lag-profiles', 'online-lag', 'league-time', 'net-rate',
@@ -2081,7 +2101,7 @@ const RELEASE = new Set(['online-lag']);
 const RELEASE_RUN = process.argv.includes('--release');
 const TAGS = {
   online: n => /^(online-|net-|rb-|lag-)/.test(n),
-  phone: n => /^(mobile|gamepad|adaptive-res|world-pad|rb-touch)$/.test(n) || /phone|touch/.test(n),
+  phone: n => /^(mobile|gamepad|adaptive-res|world-pad|rb-touch)(-webkit)?$/.test(n) || /phone|touch/.test(n),
   cpu: n => /^(cpu-|defense$|v863$|tomahawk$|league-calibration$)/.test(n),
   career: n => /^(career|story-|league-|save-|shot-clock$)/.test(n),
   studio: n => /^studio/.test(n)

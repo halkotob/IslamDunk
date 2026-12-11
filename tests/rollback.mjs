@@ -107,8 +107,8 @@ export function rollbackTests({ newContext, open }) {
     return { ok, detail: [JSON.stringify(out), ...errs] };
   };
   // two tabs in one lobby on a conditioned test link, then a Head to head match
-  async function rbPair(browser, base, q, setup, guestInit, hostInit) {
-    const errs = [], ctx = await newContext(browser, { rb: true });
+  async function rbPair(browser, base, q, setup, guestInit, hostInit, device) {
+    const errs = [], ctx = await newContext(browser, { rb: true, device });   // (device: v9.37.0 rb-touch-webkit, an iPhone 15)
     const H = await open(ctx, base + '/' + q, errs, 'host'), G = await open(ctx, base + '/' + q, errs, 'guest');
     if (guestInit) await G.evaluate(guestInit);
     if (hostInit) await H.evaluate(hostInit);
@@ -318,8 +318,8 @@ export function rollbackTests({ newContext, open }) {
       const m = R() < 0.1 ? 0 : deep ? 1 : 0.7; Input.stick.ax = Math.cos(a) * m; Input.stick.az = Math.sin(a) * m; Input.stick.deep = deep && m > 0; TouchUI.sid = m > 0 ? 1 : null;
       for (const k of keys) { const on = !!Input.down[k]; if (on ? R() < 0.3 : R() < 0.02) { if (on) { Input.down[k] = false; Input.released[k] = true; } else { Input.down[k] = true; Input.pressed[k] = true; } } }
     }, 16); };
-  T['rb-touch'] = async ({ browser, base }) => {
-    const { ctx, H, G, errs } = await rbPair(browser, base, '?net=loop&mode=udp&lat=30&jit=5&p2p=0&room=rbtouch&nowelcome=1');
+  T['rb-touch'] = async ({ browser, base, device }) => {
+    const { ctx, H, G, errs } = await rbPair(browser, base, '?net=loop&mode=udp&lat=30&jit=5&p2p=0&room=rbtouch&nowelcome=1', undefined, undefined, undefined, device);
     await H.evaluate(MASH_TOUCH, 51); await G.evaluate(MASH_TOUCH, 53);
     await sleep(15000);
     const rep = await Promise.all([H, G].map(p => p.evaluate(() => {

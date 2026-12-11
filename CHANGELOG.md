@@ -1,5 +1,79 @@
 # Changelog
 
+## 9.37.0: Islam Dunk runs as an iPhone app (step 1 of 3)
+The web game looks and plays the same. This adds an iPhone app made from it: the same game in Capacitor 9, with what
+an app needs and a website can't do. No purchase, no Apple account and no store yet; those are steps 2 and 3.
+Building it, the Simulator, your iPhone, and the checks still to do on a Mac: docs/mobile/ios.md. Why a wrapper and
+not a rewrite: docs/adr/0003.
+
+- **The project.** `ios/` holds Capacitor's Xcode project (Swift Package Manager, no CocoaPods).
+  - Bundle id `com.masaajidgames.islamdunk` and name "Islam Dunk" (placeholders), in `capacitor.config.json`.
+  - iPhone only, landscape only, **iOS 16.0 or later** (the lowest Capacitor 9 supports). Built with Xcode 26.
+  - Commands: `npm run ios:sync` (builds `dist/ios` with `vite build --mode ios`, sets the version, copies it in),
+    `npm run ios:open` and `npm run ios:sim`.
+  - The App Store version is the game's version, and the build number is the commit count, set by
+    `scripts/ios-version.mjs`.
+  - Capacitor 9's tool needs **Node 24** on the Mac.
+- **The web and Electron games are unchanged.** Everything for the app is put around the game when the app is built:
+  `mobile/ios-bridge.js` before it, `mobile/ios-layer.js` after it. The web and Electron pages were checked byte for
+  byte, and differ only in the version number.
+- **Offline:** the display font and the Firebase code come from inside the app (`mobile/web/`), and there's no
+  service worker. A run of the app's page loaded nothing from outside its folder. No code is ever downloaded.
+- **Saves that survive:**
+  - Every `islamdunk.*` key (career, profile, your teams, settings) is copied to `Library/islamdunk/save.json`:
+    written atomically, with one backup, within a second of a change and at once when the app goes to the
+    background.
+  - If web storage comes back empty while the file has a career, the app restores it, reloads once and says
+    "Restored your saves from this iPhone."
+  - Export save opens the share sheet; Import keeps the file picker.
+- **Like an iPhone game:**
+  - Landscape both ways, no status bar, the home indicator fades.
+  - The background, a call or the app switcher: the match goes to the pause menu, the sound stops and the save is
+    written. Coming back, you're on the pause menu, not mid-play.
+  - Headphones out: the sound stops until your next tap.
+  - The screen stays on in matches and the gym, and sleeps in menus.
+- **Haptics** on a dunk, a three at the buzzer and the buzzer (GF2 for the iPhone). "Controller vibration" is called
+  **Vibration** in the app and covers both, On by default.
+- **Removed in the app only:** the Fullscreen row, button and F key, and "Add to Home Screen". There was no
+  quit-the-game item.
+- **Links:** links out open in the in-app browser. Invite and play-share links point at the web game.
+- **Icon and start:** the 1024 px icon is drawn by `scripts/make-icons.mjs` from the game's logo code, with no
+  transparency. The launch screen is plain #060c14, with no white flash and no studio text.
+- **Online:** the app's origin is its own, `capacitor://islamdunk`, not the `capacitor://localhost` every Capacitor
+  app shares.
+  - The relay Worker allows exactly that origin; its test checks that the shared one and look-alikes are refused. It
+    needs a deploy: `cd worker/ice && npx wrangler@latest deploy`.
+  - Firebase's rules don't depend on the origin and are unchanged. The game already signs in with `initializeAuth`,
+    which avoids the WebView hang.
+  - One check in Google Cloud: that the browser key isn't restricted to the GitHub Pages site.
+  - G8, S2 and S3 stay open and weren't widened.
+- **Privacy:** docs/mobile/privacy-inventory.md lists every key stored, every Firebase field sent, what the relay and
+  STUN servers see, and each SDK. `PrivacyInfo.xcprivacy` declares no tracking and file timestamps (C617.1, the
+  Filesystem plugin).
+- **Sound and the silent switch:** Web Audio in the app plays in iOS's "ambient" category. The switch mutes it, the
+  player's own music keeps playing and haptics still work. Recommended as is, and not changed; it's to be confirmed
+  on the phone.
+- **Tests:**
+  - `ios-app` (new, fast) runs the app's page with Capacitor's native side faked:
+    - it loads nothing from outside the app;
+    - a career reaches the save file, with the previous one as the backup;
+    - killed and relaunched, the career is the same; with web storage wiped, it's restored and the player is told;
+    - the background pauses, stops the sound and writes the save; headphones out stops the sound;
+    - haptics come in that order, and none with Vibration Off;
+    - keep-awake is on in a match and off in a menu;
+    - Settings has Vibration and no Fullscreen;
+    - Export goes to the share sheet with a file, and an invite points at the web game.
+  - `ios-smoke` (new, full tier): the Simulator smoke run's page side. A match plays itself to the end and the report
+    is written, with frame times, start time and no errors.
+  - `mobile-webkit` and `rb-touch-webkit` (new, full tier; Q2, partly): the same two tests in WebKit at the iPhone 15
+    size. CI now installs WebKit; this machine can't download it, so they were skipped here and first run in CI.
+- **Not done here (a Mac and an iPhone, listed in docs/mobile/ios.md):** building in Xcode, the Simulator run, your
+  iPhone, airplane mode, the four online pairings, frame times, temperature, start time, size and memory on two
+  phones. `GameViewController.swift` (the view controller and the small native plugin) hasn't been compiled yet;
+  Xcode will be its first check.
+- **For your decision:** the app icon's leaping figure, arm up with the ball and legs split, is close to a well-known
+  sportswear logo. Worth deciding before the store listing (step 3); a different pose would avoid the question.
+
 ## 9.36.1: local head to head, one on one
 - **2 players head to head (1 on 1)** is new: P1 against P2 on one device, with no CPU teammates. P1 picks a team,
   P2 picks a team, and each plays his team's captain.

@@ -6,7 +6,9 @@ compatibility_date = "2026-10-01"
 
 [vars]
 # Pages that may ask for credentials (exact origins, comma separated). Add your own domain here if the game moves.
-ALLOWED_ORIGINS = "https://halkotob.github.io,http://localhost:5173,http://127.0.0.1:5173"
+# v9.37.0: capacitor://islamdunk is the iPhone app (capacitor.config.json server.hostname: its own name, not the
+# capacitor://localhost every Capacitor app shares). Exact match, like the rest.
+ALLOWED_ORIGINS = "https://halkotob.github.io,http://localhost:5173,http://127.0.0.1:5173,capacitor://islamdunk"
 TTL = "3600"
 
 # Per-IP limit: 20 requests a minute (needs wrangler 4.36 or later). namespace_id is any number unique in your account.

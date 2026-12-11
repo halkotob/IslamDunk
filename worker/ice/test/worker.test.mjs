@@ -26,4 +26,12 @@ globalThis.fetch = async () => new Response('no', { status: 401 });
 assert.equal((await W.fetch(req('https://halkotob.github.io'), env)).status, 502);
 assert.deepEqual(cleanServers([{ urls: 'turn:x:53' }]), []);
 assert.equal(allowedOrigin('https://halkotob.github.io', env), 'https://halkotob.github.io');
+// v9.37.0: the iPhone app's own origin is allowed as an exact match (from wrangler.toml), the shared Capacitor default
+// and look-alikes are not
+{
+  const toml = (await import('node:fs')).readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const prod = { ALLOWED_ORIGINS: toml.match(/^ALLOWED_ORIGINS = "([^"]+)"/m)[1] };
+  assert.equal(allowedOrigin('capacitor://islamdunk', prod), 'capacitor://islamdunk');
+  for (const o of ['capacitor://localhost', 'capacitor://islamdunk.evil', 'ionic://islamdunk', 'https://islamdunk']) assert.equal(allowedOrigin(o, prod), null, o);
+}
 console.log('worker ok');
