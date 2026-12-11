@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.39.0: safer desktop saves, a security policy, Electron 45, the store kit's text
+- **Desktop saves** (follow-up ST8): a save written by a newer version of the game (say, Steam Cloud from a computer
+  that updated first) is no longer overwritten by an older copy. That copy says so, and plays on without saving
+  until it's updated. If writing the save fails (a full disk), the game says so once, and the next start keeps
+  whichever is newer, the game's own copy or the file, so the session isn't lost.
+- **Security** (ST9): the desktop app now has a Content-Security-Policy. The page runs only its own scripts and the
+  Firebase SDK, talks only to Firebase and the relay, and loads no frames. Electron goes from 38 to 45.7, the
+  current release line (38 no longer gets security fixes).
+- **Barakah Run:** with a keyboard or pad, the "Solo runs" line no longer touches the lines above and below it.
+- **Steam store kit** (step 6, the parts that don't wait on the art): the store page text, Early Access answers,
+  tags, features and system requirements (`docs/steam/store/store-page.md`). Also `npm run steam:shots`, which
+  takes 1920×1080 screenshots of the real game: a dunk, a Hikmah challenge, the story, the online lobby and more.
+- **Release checklist** (step 8): `docs/steam/release.md`, from accounts to the Release button, with Valve's waits.
+
 ## 9.38.0: online passes (owners-only online, ready to switch on)
 Only people who own the game will play online, across stores (docs/plans/steam.md S5, step 4). Everything is built
 and tested; it switches on once Valve gives the App ID and the relay Worker gets its keys (`worker/ice/README.md`,

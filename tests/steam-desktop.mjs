@@ -51,6 +51,42 @@ check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.erro
   const r = await run(null, { page: async () => { const n = window.islamDunkNative; return { store: n.storeBuild, pass: await n.steam.pass(), need: Pass.need() }; } });
   check('online pass: a Steam build, Steam off: no pass ("steam-off"), online as before until the key is set', r.v.store === (STEAM_BUILD_DIR ? 'steam' : '') && r.v.pass && r.v.pass.error === 'steam-off' && r.v.need === false && !r.errs.length, JSON.stringify(r.v));
 }
+// the Content-Security-Policy (ST9): an injected inline script doesn't run, other hosts can't be reached, frames are
+// refused; the game's own scripts run (it started)
+{
+  const r = await run(null, { page: async () => {
+    const meta = !!document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    const s = document.createElement('script'); s.textContent = 'window.__injected = 1'; document.head.appendChild(s);
+    let fetched = 'ok'; try { await fetch('https://example.com/x'); } catch (e) { fetched = 'blocked'; }
+    return { meta, injected: window.__injected === 1, fetched, game: typeof Game !== 'undefined' };   // (eval can't be checked from here: the test's own evaluate runs outside the page's policy)
+  } });
+  check('security policy: the game runs; injected scripts and other hosts are refused', r.v.meta && !r.v.injected && r.v.fetched === 'blocked' && r.v.game, JSON.stringify(r.v));
+}
+// the save file (ST8): a save from a newer version is never overwritten, and a session whose writes failed keeps its
+// progress at the next start (the page's copy is newer than the file's)
+{
+  const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'islamdunk-st8-')), dirS = path.join(ud, 'saves'), file = path.join(dirS, 'islamdunk-save.json');
+  fs.mkdirSync(dirS, { recursive: true });
+  const future = JSON.stringify({ v: 2, items: { 'islamdunk.future': 'kept' }, savedAt: 'later' });
+  fs.writeFileSync(file, future);
+  const n = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => { localStorage.setItem('islamdunk.st8', 'a'); Ach.unlock('first_dunk'); return { state: window.islamDunkNative.storage.state(), runs: Game.screen !== undefined }; } });
+  const untouched = fs.readFileSync(file, 'utf8') === future && !fs.existsSync(file + '.bak');
+  const noStamp = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.saveStamp') });
+  n.v.stamp = noStamp.v;
+  check('save file: one from a newer version is left as it is (the game runs, saves nothing)', n.v.state.locked && n.v.state.newer === 2 && n.v.runs && untouched && !n.v.stamp && !n.errs.length, JSON.stringify(Object.assign({ untouched }, n.v)));
+  // a good save, then a session whose writes fail (the .tmp path is a folder), then a start with writing fixed
+  fs.writeFileSync(file, JSON.stringify({ v: 1, items: { 'islamdunk.st8': 'old' } }));
+  fs.rmSync(file + '.bak', { force: true });
+  await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.st8') });
+  fs.mkdirSync(file + '.tmp');
+  const f1 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: async () => { localStorage.setItem('islamdunk.st8', 'new'); await new Promise(r => setTimeout(r, 700)); return window.islamDunkNative.storage.state(); } });
+  const stale = JSON.parse(fs.readFileSync(file, 'utf8')).items['islamdunk.st8'];
+  fs.rmSync(file + '.tmp', { recursive: true, force: true });
+  const f2 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: async () => { const v = localStorage.getItem('islamdunk.st8'); await new Promise(r => setTimeout(r, 700)); return v; } });
+  const healed = JSON.parse(fs.readFileSync(file, 'utf8')).items['islamdunk.st8'];
+  check('save file: writes that failed (reported) don\'t lose the session: the next start keeps it and writes it back', !!f1.v.failed && stale !== 'new' && f2.v === 'new' && healed === 'new' && !f2.errs.length, JSON.stringify({ failed: f1.v.failed, fileAfterFail: stale, nextStart: f2.v, fileAfter: healed }));
+  fs.rmSync(ud, { recursive: true, force: true });
+}
 const b = await run(480);
 // a Steam Deck (Steam sets SteamDeck=1): the pad's prompts from the start, a trackpad (mouse) click keeps them, a key press
 // shows the keyboard's

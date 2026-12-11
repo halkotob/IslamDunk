@@ -163,6 +163,12 @@ from a seeded CPU game's dunk and the game's logo, in two looks (A: the dunk ful
 edge; B: the green brand tile with the dunk framed), plus a contact sheet, into `release/steam/art/` (outside git
 until approved). The content survey's AI answers: draft in `docs/steam/content-survey.md`.
 
+Text and screenshots (11 Dec, 9.39.0): `docs/steam/store/store-page.md` (short description, About This Game, the
+Early Access answers, tags, the features to tick and why, languages, system requirements), and `npm run steam:shots`
+(`tools/steam-shots.mjs`): 1920×1080 shots of the real game, a CPU game held at the top of a dunk and screens set up
+as the phone audit sets them, into `release/steam/shots/`. Waiting on the owner: the art look, the shots to use, the
+text's edits, the Early Access length and pricing answers.
+
 ### 7. Lock the web version (S9)
 
 When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo
@@ -176,6 +182,8 @@ App IDs into the scripts, depots and launch options, a password-protected beta b
 build review, then Release (by hand). Mostly the owner's clicks in Steamworks: a checklist in `docs/steam/release.md`.
 
 **Done when** the game is out in Early Access.
+
+The checklist (11 Dec): `docs/steam/release.md`.
 
 ## Review (10 Dec), with the skills
 

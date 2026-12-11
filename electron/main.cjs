@@ -58,19 +58,24 @@ const Store = {
     this.dir = path.join(app.getPath('userData'), 'saves');
     this.file = path.join(this.dir, EDITION === 'demo' ? 'islamdunk-demo-save.json' : 'islamdunk-save.json');
     fs.mkdirSync(this.dir, { recursive: true });
+    // a save written by a newer version of the game (Steam Cloud from another computer that updated first, or going
+    // back to an older build): never overwritten. This copy plays on without saving and says so (ST8).
+    for (const f of [this.file, this.file + '.bak']) { const v = this.newerThanMe(f); if (v) { this.newer = v; this.locked = true; return; } }
     this.data = this.read(this.file) || this.read(this.file + '.bak');   // fall back to the backup if the main file is damaged
     // the full game's first start on a computer that has the demo: it begins with the demo's progress (S11)
     if (!this.data && EDITION === 'full' && !fs.existsSync(this.file)) { const d = this.read(path.join(this.dir, 'islamdunk-demo-save.json')); if (d) { this.data = d; this.imported = true; this.later(); } }
   },
+  SAVE_V: 1,                                            // the save file's format (data.v); bump with a migration in read()
+  newerThanMe(f) { try { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return o && typeof o === 'object' && typeof o.v === 'number' && o.v > this.SAVE_V ? o.v : 0; } catch (e) { return 0; } },
   read(f) { try { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return o && typeof o === 'object' && o.v === 1 && o.items ? o : null; } catch (e) { return null; } },
   items() { return this.data ? this.data.items : null; },
-  set(k, v) { if (!this.data) this.data = { v: 1, items: {} }; this.data.items[k] = v; this.later(); },
-  remove(k) { if (this.data) { delete this.data.items[k]; this.later(); } },
-  replace(items) { this.data = { v: 1, items: Object.assign({}, items) }; this.later(); },
+  set(k, v) { if (this.locked) return; if (!this.data) this.data = { v: 1, items: {} }; this.data.items[k] = v; this.later(); },
+  remove(k) { if (this.locked) return; if (this.data) { delete this.data.items[k]; this.later(); } },
+  replace(items) { if (this.locked) return; this.data = { v: 1, items: Object.assign({}, items) }; this.later(); },
   later() { clearTimeout(this.timer); if (this.quitting) { this.flush(); return; } this.timer = setTimeout(() => this.flush(), 300); },   // (quitting: at once, the app is about to go)
   flush() {
     clearTimeout(this.timer); this.timer = null;
-    if (!this.data) return;
+    if (!this.data || this.locked) return;
     try {
       // one backup per session, and only of a good file (a damaged one is kept as .broken, never copied over the backup)
       if (!this.backedUp && fs.existsSync(this.file)) { if (this.read(this.file)) fs.copyFileSync(this.file, this.file + '.bak'); else fs.copyFileSync(this.file, this.file + '.broken'); this.backedUp = true; }
@@ -78,7 +83,15 @@ const Store = {
       const tmp = this.file + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(this.data));
       fs.renameSync(tmp, this.file);                    // atomic replace
-    } catch (e) { console.error('save failed', e); }
+      if (this.failed) { this.failed = ''; }
+    } catch (e) {
+      // (the game keeps its progress in localStorage and the bridge marks each write, so the next start keeps the newer
+      // of the two: renderer-bridge.js. The player is told once a session, so they can free space or fix the folder.)
+      console.error('save failed', e);
+      const why = (e && (e.code || e.message)) || String(e);
+      if (!this.failed && !this.quitting && this.onFail) this.onFail(why);
+      this.failed = why;
+    }
   },
 };
 ipcMain.on('store:load', e => { e.returnValue = Store.items(); });
@@ -86,6 +99,7 @@ ipcMain.on('store:set', (e, k, v) => { if (typeof k === 'string' && typeof v ===
 ipcMain.on('store:remove', (e, k) => { if (typeof k === 'string') Store.remove(k); });
 ipcMain.on('store:replace', (e, items) => { if (items && typeof items === 'object') Store.replace(items); });
 ipcMain.on('store:path', e => { e.returnValue = Store.file; });
+ipcMain.on('store:state', e => { e.returnValue = { locked: !!Store.locked, newer: Store.newer || 0, failed: Store.failed || '' }; });
 
 // ------------------------------------------------------------------ window state
 const statePath = () => path.join(app.getPath('userData'), 'window.json');
@@ -156,7 +170,10 @@ function createWindow() {
 app.whenReady().then(() => {
   if (STOP) return;
   Store.init();
-  createWindow();
+  const w = createWindow();
+  const tell = (message, detail) => { if (!process.env.ISLAMDUNK_NO_DIALOGS) dialog.showMessageBox(w, { type: 'warning', message, detail }).catch(() => {}); };
+  if (Store.newer) w.webContents.once('did-finish-load', () => tell('This save is from a newer version of Islam Dunk', `Your save file was made by a newer version (save format ${Store.newer}). Update the game to keep playing with it. Until then you can play, but nothing will be saved, so your save stays as it is.\n\n${Store.file}`));
+  Store.onFail = why => tell('Islam Dunk couldn\'t save', `Writing your save file failed (${why}). The game keeps trying; your progress is also kept inside the game until the next start. If your disk is full, free some space.\n\n${Store.file}`);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('second-instance', (e, argv, cwd, other) => {
