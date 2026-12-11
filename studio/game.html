@@ -92,7 +92,7 @@ addEventListener('unhandledrejection', e => { window.__studioErrors.push('unhand
         const key = A.screen + '|' + t;
         if (A.texts.length < 400) A.texts.push({ t: t.slice(0, 40), x: (a.x + b.x) / 2, y: a.y, s: String(this.fillStyle) });
         if (lo < -2 || hi > cv.width + 2) A.found.set('O|' + key, { kind: 'overflow', screen: A.screen, text: t.slice(0, 80), left: Math.round(lo), right: Math.round(hi), width: cv.width });
-        if (css && css < MIN - 0.05) { const k = 'S|' + key, o = A.found.get(k); if (!o || css < o.css) A.found.set(k, { kind: 'small', screen: A.screen, text: t.slice(0, 80), css: Math.round(css * 10) / 10, px }); }
+        if (css && css < MIN - 0.05 && !(A.skipScene && A.inScene)) { const k = 'S|' + key, o = A.found.get(k); if (!o || css < o.css) A.found.set(k, { kind: 'small', screen: A.screen, text: t.slice(0, 80), css: Math.round(css * 10) / 10, px }); }
       }
     } catch (e) {}
     return maxWidth === undefined ? f.call(this, text, x, y) : f.call(this, text, x, y, maxWidth);
@@ -107,7 +107,7 @@ addEventListener('unhandledrejection', e => { window.__studioErrors.push('unhand
 // 2) Make passes, drives, dunks, and defensive contests communicate their intent and counterplay.
 // 3) Keep camera/impact presentation readable, accessible, and inexpensive on mobile.
 let REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const VERSION = '9.36.1';
+const VERSION = '9.37.0';
 /* =====================================================================
    ISLAM DUNK — 2v2 masjid-league arcade basketball
    Systems (in order): Config & Data · Utils · Audio · Input · Hoops/Net
@@ -3223,7 +3223,7 @@ function menuNav(n, onSelect) {
 let TITLE_MENU = () => [                                  // let: v7.4 replaces the Online submenu
   { label: 'Career', act: () => { Game.screen = 'cmenu'; Game.idx = 0; Game.confirmNew = false; } },
   { label: 'Barakah Run', act: () => openBarakah() },
-  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: '2 players co-op', act: () => startSelect('2p') }, { label: '2 players versus', act: () => startSelect('2v') }, { label: '2 players head to head (1 on 1)', act: () => startSelect('2h') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
+  { label: 'Quick Play', sub: [{ label: '1 player', act: () => startSelect('1p') }, { label: 'Co-op', act: () => startSelect('2p') }, { label: 'Versus', act: () => startSelect('2v') }, { label: 'Head to head (1 on 1)', act: () => startSelect('2h') }, { label: 'Daily Scenario', act: () => openScenBrief() }, { label: 'Daily Hot Spot Challenge', act: startDaily }] },
   { label: 'Online', sub: [{ label: 'Host: same team vs CPU', act: () => onlineEntry(0) }, { label: 'Host: head to head', act: () => onlineEntry(1) }, { label: 'Host: 1 on 1 (no CPU)', act: () => onlineEntry(2) }, { label: 'Mini games: Lightning', act: () => onlineMini('lightning') }, { label: 'Mini games: HORSE', act: () => onlineMini('horse') }, { label: 'Join with a code', act: () => onlineEntry(3) }] },
   { label: 'Options', sub: [{ label: 'Settings', act: () => { Game.screen = 'settings'; Game.idx = 0; } }, { label: 'Fun Modes', act: () => { Game.screen = 'funmodes'; Game.idx = 0; } }, { label: 'Achievements', act: () => { Game.screen = 'achievements'; Game.achPage = 0; } }, { label: 'Personal bests', act: () => { Game.screen = 'bests'; } }, { label: 'How to play', act: () => { Game.screen = 'howto'; } }, { label: 'About', act: () => { Game.screen = 'about'; } }] }
 ];
@@ -3401,6 +3401,7 @@ function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true,
     if (a > 0.02) { g.globalAlpha *= a; goldPill(g, -w / 2, -h / 2, w, h, h / 2, pr); g.globalAlpha /= a; }   // v7.6: bevelled gold
     else if (hov) { glassPill(g, -w / 2, -h / 2, w, h, h / 2, 0.6); }
     const col = lerpColor(IVORY, '#2a1a04', a);
+    if (it.locked && a < 0.5) g.globalAlpha *= 0.55;                     // (v9.37.0: the demo's locked rows, dimmed)
     g.fillStyle = col; g.font = `18px ${a > 0.5 ? FONT : BODY}`; g.textBaseline = 'middle';
     if (it.value != null) {
       g.textAlign = 'left'; g.fillText(it.label, -w / 2 + 20, 1);
@@ -3467,16 +3468,18 @@ function menuStackUpdate(id, items, onRootBack) {
 const MENU_HELP = {
   'Career': 'Your story at Masjid Al-Amanah: the league, the masjid, the brothers.', 'Quick Play': 'Jump into a game, a tournament, a league or a mini game.',
   'Online': 'Play with a friend on another device.', 'Teams & Players': 'Make your own players and teams, and share them with codes.', 'Options': 'Your profile, settings, extras and how to play.',
-  'Play a game': 'One game: alone, with a friend on this device, or 3 on 3.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
+  'Play a game': 'One game (alone, with a friend on this device, or 3 on 3), a tournament or a league.', 'Barakah Run': 'A run of games against tougher and tougher teams, with power-ups.',
   'Mini games': 'Lightning, HORSE and King of the Court.', 'Daily challenges': 'A new scenario and a new spot pattern every day.', 'Tutorial: learn to play': 'The controls, one step at a time.',
-  '1 player': 'You and a CPU teammate against two.', '2 players co-op': 'Two players on this device, on the same team.', '2 players versus': 'Two players on this device against each other, each with a CPU teammate.', '2 players head to head (1 on 1)': 'Two players on this device, one on one.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
+  '1 player': 'You and a CPU teammate against two.', '2 players': 'Two players on this device: on the same team, against each other, or one on one.', 'Co-op': 'Two players on this device, on the same team.', 'Versus': 'Two players on this device against each other, each with a CPU teammate.', 'Head to head (1 on 1)': 'Two players on this device, one on one.', '3 on 3 (beta)': 'Three a side, with a third player you pick.',
   'Tournament': 'A knockout bracket of 4 or 8 teams.', 'League': 'Play everyone, then the top two meet in the final.', 'Settings': 'Game, controls, accessibility, sound and display.',
   'Extras': 'Fun modes, achievements, personal bests and your saved clips.', 'How to play': 'Every button and what it does.', 'About': 'Who made Islam Dunk.',
   'Teams': 'Your teams: colors, crest, players and home court.', 'Players': 'Your players: looks and skills.', 'Import a code': 'Paste a team or player code from a friend.'
 };
 function titleMenuHelp(items) {
   const m = menuState('title'); if (!m) return ''; const list = m.path.length ? menuListAt(items, m.path) : items, i = m.path.length ? m.sidx : m.idx, it = list && list[i];
-  return it ? MENU_HELP[String(it.label).replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[it.label] || '' : '';
+  if (!it) return '';
+  const L = String(it.label).replace(/ · full game$/, ''), h = MENU_HELP[L.replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[L] || '';   // (v9.37.0: the demo's locked rows)
+  return it.locked ? 'In the full game. ' + h : h;
 }
 function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: width (the career hub fits its column)
   const m = menuState(id); menuSync(m);
@@ -5599,7 +5602,7 @@ function drawTrain(g) {
     addRect(W / 2 - 280, y, 560, 34, () => { Game.idx = i; buyStat(i); });
   });
   // v8.6.2: below the panel (it sat on the Back button); phones drop it, it's longer than the screen
-  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.fillText('Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 512); }
+  if (!(Input.touchMode && g === ctx)) { g.fillStyle = '#9fb3c8'; g.font = `12px ${BODY}`; g.textAlign = 'center'; wrapText(g, 'Stamina: slower turbo drain. Passing: faster, safer passes. Hustle: first to loose balls, draws charges. Clutch: steadier in the last minute of close games.', W / 2, 506, W - 80, 15); }   // (v9.37.0: wrapped; one line ran past both edges)
 }
 function prepCareerVenue() {
   const m = ourMatch(), oppId = m.a === 0 ? m.b : m.a, opp = teamOf(C.stage, oppId), T = amanahTeam();
@@ -12479,7 +12482,7 @@ for(const a of [
   {id:'barakah_combo',name:'Better Together',desc:'Combine 3 different run upgrades'},
   {id:'barakah_focus',name:'Pure Focus',desc:'Combine Quiet Focus with Pure Reward'},
   {id:'weekly_goal',name:'Weekly Regular',desc:'Complete the Weekly Hot Spot Challenge'}
-]){a.icon='trophy';ACHIEVEMENTS.push(a);ACH_BY_ID[a.id]=a;}
+]){a.icon='trophy';a.api='ACH_'+a.id.toUpperCase();ACHIEVEMENTS.push(a);ACH_BY_ID[a.id]=a;}   // (v9.37.0: Steam API names, ACH_BARAKAH_1 ...)
 {
   const originalNewMatch=newMatch;
   newMatch=function(a,b,opts={}){M.barakah=false;if(!opts.barakah)Run.active=false;return originalNewMatch(a,b,opts);};
@@ -18332,7 +18335,7 @@ STAT_ROWS.splice(STAT_ROWS.findIndex(r => r[0] === 'pas') + 1, 0, ['dri', 'Dribb
 // Lists had grown past the bottom of the screen (Quick Play had 7 entries, Settings 16). Every list
 // is now 6 entries or fewer, grouped by what you're trying to do. Groups can nest.
 //   Title:    Career • Quick Play • Online • Teams & Players • Options
-//   Quick Play: Play a game ▸ (1 player, 2 players co-op, 3 on 3) • Barakah Run • Mini games •
+//   Quick Play: Play a game ▸ (1 player, 2 players ▸, 3 on 3, Tournament, League) • Barakah Run • Mini games •
 //               Daily challenges ▸ • Tutorial
 //   Options:  Profile • Settings • Extras ▸ (Fun modes, Achievements, Personal bests) • How to play • About
 //   Settings: Game • Controls & camera • Sound & display, each opening its own short list
@@ -18348,7 +18351,10 @@ STAT_ROWS.splice(STAT_ROWS.findIndex(r => r[0] === 'pas') + 1, 0, ['dri', 'Dribb
     const menu = [];
     if (all.Career) menu.push(all.Career);
     const qp = [];
-    const play = get('1 player', '2 players co-op', '2 players versus', '2 players head to head (1 on 1)', '3 on 3 (beta)');   // (v9.36.1: the two local head-to-head modes)
+    // (v9.37.0: the three modes for two players on this device in their own list: every list stays at 6 or fewer)
+    const two = get('Co-op', 'Versus', 'Head to head (1 on 1)'), play = get('1 player');
+    if (two.length) play.push({ label: '2 players', sub: two });
+    play.push(...get('3 on 3 (beta)'));
     if (play.length) qp.push({ label: 'Play a game', sub: play });
     qp.push(...get('Barakah Run', 'Mini games'));
     const daily = get('Daily Scenario', 'Daily Hot Spot Challenge');
@@ -31317,6 +31323,103 @@ function playKeep(rec) {
     return r;
   };
   addEventListener('hashchange', () => { if (/^#play=/.test(location.hash) && (Game.screen === 'title' || Game.screen === 'myplays')) { const h = location.hash; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} playLinkOpen(h); } });
+}
+// ================================================= v9.37.0: STEAM ACHIEVEMENTS (docs/plans/steam.md, step 2)
+// In the desktop app started by Steam (electron/steam.cjs), every achievement also unlocks on Steam, by its `api`
+// name (data/achievements.js). At start, everything already earned is sent once (earned before the Steam version,
+// or while Steam was off). Everywhere else (the web, phones, the desktop app without Steam) STEAM.on is false and
+// nothing changes.
+const STEAM = (() => {
+  try { const n = window.islamDunkNative; if (n && n.steam) { const i = n.steam.info() || {}; return Object.assign({ on: false }, i, { link: n.steam }); } } catch (e) {}
+  return { on: false };
+})();
+function steamSend(ids) {
+  if (!STEAM.on) return;
+  const apis = [].concat(ids).map(id => ACH_BY_ID[id] && ACH_BY_ID[id].api).filter(Boolean);
+  if (apis.length) try { STEAM.link.unlock(apis); } catch (e) {}
+}
+// On a Steam Deck the prompts are the pad's from the start (its trackpads act as a mouse, which would switch them to the
+// keyboard's): only a real key press shows the keyboard's.
+if (STEAM.deck) {
+  let dev = 'pad', keyAt = -1;
+  addEventListener('keydown', () => { keyAt = performance.now(); dev = 'kb'; }, true);   // (whichever key handler runs first)
+  Object.defineProperty(Input, 'lastDev', { configurable: true, get: () => dev, set: v => { if (v !== 'kb' || performance.now() - keyAt < 200) dev = v; } });
+}
+if (STEAM.on) {
+  steamSend(Object.keys(Ach.load().un));
+  const _u = Ach.unlock;
+  Ach.unlock = function (id) { const r = _u.apply(this, arguments); if (r) steamSend(id); return r; };
+}
+// ================================================= v9.37.0: THE DEMO (docs/plans/steam.md, step 3)
+// The free demo is the desktop app built as the demo edition (scripts/build-steam.mjs; electron/main.cjs tells the
+// page: islamDunkNative.edition). ?demo=1 turns it on in a browser, for tests and the Studio.
+// In the demo: the tutorial, Quick Play 1 player against the CPU with 4 teams, career Chapter 0, Lightning. The rest
+// stays in the menus marked "· full game": choosing it opens a card with Get the full game (the store page: the Steam
+// overlay when Steam is on, else the browser). Reaching Chapter 1 of the career ends the demo's story with the same
+// card. No online play, no local multiplayer. The demo and the full game share one save folder, so the full game
+// starts with everything the demo earned. (The demo carries the whole game's code: a menu lock, not a cut-down build.)
+const DEMO = (() => {
+  try { const n = window.islamDunkNative; if (n && n.edition === 'demo') return true; } catch (e) {}
+  try { return /[?&]demo=1(&|$)/.test(location.search); } catch (e) { return false; }
+})();
+const DEMO_TEAMS = 4;                                      // Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam: one of each tier and two Solid
+const DEMO_LOCK = /^(2 players$|3 on 3|Tournament|League|Barakah Run|Daily challenges|Online|Teams & Players)/;
+function demoStore() {
+  SFX.blip && SFX.blip();
+  try { const n = window.islamDunkNative; if (n && n.store) { n.store(); return; } } catch (e) {}
+  try { window.open('https://store.steampowered.com/search/?term=Islam%20Dunk', '_blank'); } catch (e) {}
+}
+const DEMO_WHAT = { '2 players': 'Playing with a friend on this device is', '3 on 3': '3 on 3 is', 'Tournament': 'Tournaments are', 'League': 'Leagues are',
+  'Barakah Run': 'Barakah Run is', 'Daily challenges': 'The daily challenges are', 'Online': 'Online play is', 'Teams & Players': 'Making your own teams and players is' };
+function demoWall(what) {
+  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. What you do in the demo carries over to the full game on this computer.',
+    yes: ['Get the full game', demoStore], no: ['Back'] });
+}
+function demoChapter() { const m = /^C(\d+)\./.exec((typeof C !== 'undefined' && C && C.story && C.story.at) || ''); return m ? +m[1] : 0; }
+function demoStoryEnd() {
+  goTitle();
+  askConfirm({ title: 'That’s the demo’s story', text: 'Chapter 1 and the rest of the career, the league, the masjid and the national stage are in the full game. Your career carries over.',
+    yes: ['Get the full game', demoStore], no: ['Back'] });
+}
+if (DEMO) {
+  MINI_GAMES.length = 1;                                   // Lightning
+  Object.assign(MENU_HELP, {                               // (the menus' help lines say what the demo has)
+    'Quick Play': 'A game against the CPU, Lightning, or the tutorial.',
+    'Play a game': 'One game against the CPU. Two players, 3 on 3, tournaments and leagues are in the full game.',
+    'Mini games': 'Lightning. HORSE and King of the Court are in the full game.' });
+  {
+    const _tm = TITLE_MENU;
+    const lock = list => list.map(e => {
+      const label = e.label.replace(/\s+\(LV.*\)$/, '');
+      if (DEMO_LOCK.test(label)) return { label: e.label + ' · full game', act: () => demoWall(label.replace(/\s*\(beta\)$/, '')), locked: true };
+      return e.sub ? Object.assign({}, e, { sub: lock(e.sub) }) : e;
+    });
+    TITLE_MENU = function () { return lock(_tm.apply(this, arguments)); };
+  }
+  {
+    const _tp = teamPool;                                  // team select: the first 4 masjid teams
+    teamPool = function () { const P = _tp.apply(this, arguments); return P.slice(0, DEMO_TEAMS); };
+    const _ss = startSelect;
+    startSelect = function () { const r = _ss.apply(this, arguments); if (Game.sel) { Game.sel.a %= DEMO_TEAMS; Game.sel.b = (Game.sel.a + 1) % DEMO_TEAMS; } return r; };
+  }
+  {
+    const _ch = careerHub;                                 // the career: Chapter 0, then the card
+    careerHub = function () { if (demoChapter() >= 1) { demoStoryEnd(); return; } return _ch.apply(this, arguments); };
+    const _sr = storyRun;
+    storyRun = function () { if (demoChapter() >= 1) { demoStoryEnd(); return; } return _sr.apply(this, arguments); };
+  }
+  {
+    const _r = render;                                     // FREE DEMO on the title screen, under the logo
+    render = function (g) {
+      _r.apply(this, arguments);
+      if (Game.screen !== 'title' || Game.confirm) return;
+      const o = Math.round((W - 960) / 2); g.save(); g.translate(o, 0);
+      g.font = `14px ${FONT}`; const t = 'FREE DEMO', w = g.measureText(t).width + 28, x = 480 - w / 2, y = 208;
+      g.fillStyle = '#e8c35a'; roundRect(g, x, y, w, 22, 11); g.fill();
+      g.fillStyle = '#0b1722'; g.textAlign = 'center'; g.fillText(t, 480, y + 16);
+      g.restore();
+    };
+  }
 }
 
 boot();

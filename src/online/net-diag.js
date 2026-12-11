@@ -26,6 +26,7 @@ const SNAP_V = 2;              // newest snapshot format this client reads
 const P2P_STUN = P2P_ICE.iceServers.slice();
 const IceFetch = {
   state: 'idle', ms: 0, why: '', exp: 0, turn: 0, p: null, n: 0,
+  headers() { return undefined; },                         // extra request headers (src/online/pass.js: the online pass)
   url() {
     try { const q = new URLSearchParams(location.search).get('ice'); if (q) return q; } catch (e) {}
     return (typeof window !== 'undefined' && window.ISLAMDUNK_ICE_URL) || ONLINE_ICE_URL;
@@ -60,7 +61,7 @@ const IceFetch = {
     const fin = (st, why) => { this.state = st; this.why = why || ''; this.ms = Math.round(nowMs() - t0); this.p = null; if (st !== 'ok') { this.apply([]); try { console.info('[net] TURN credentials unavailable (' + this.why + '); using STUN only'); } catch (e) {} } };
     this.p = new Promise(res => {
       const timer = setTimeout(() => { if (this.state === 'pending') { fin('fail', 'timeout'); try { ctl && ctl.abort(); } catch (e) {} } res(); }, 2000);
-      Promise.resolve().then(() => fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctl ? ctl.signal : undefined }))
+      Promise.resolve().then(() => fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: this.headers(), signal: ctl ? ctl.signal : undefined }))
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(b => {
           if (this.state !== 'pending') return;

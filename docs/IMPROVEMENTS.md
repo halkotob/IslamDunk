@@ -122,6 +122,12 @@ Score: **Priority = (Impact + Risk) × (6 − Effort)**, each from 1 to 5. Highe
 | GF2 | Phone vibration on big plays for Android (gamepads already rumble; iPhone browsers don't allow it) | game feel | 2 | 1 | 1 | **15** | open |
 | AU3 | Measure the whole mix's loudness over a match (phones: about -18 LUFS) and set the master level from it | audio | 2 | 1 | 1 | **15** | open |
 | AI1 | A debug view that draws each CPU player's current plan and target on court (for tuning and bug reports) | game AI | 2 | 1 | 1 | **15** | open |
+| ST8 | Desktop save file: a file written by a newer version is treated as missing and overwritten by an older build (no "newer than me" check); a failed write is only logged, and the next start's file then replaces newer localStorage | save systems | 3 | 2 | 2 | **18** | open (review 10 Dec) |
+| ST9 | A Content-Security-Policy for the desktop app (self, the Firebase and font hosts, the relay Worker), and keep Electron updated each release: the page loads remote code and talks to untrusted peers | Steam | 3 | 1 | 2 | **15** | open (review 10 Dec) |
+| ST10 | The Steam overlay puts the GPU in the main process (steamworks.js adds in-process-gpu): accept it, or a setting to turn the overlay off | Steam | 1 | 1 | 1 | **5** | open (review 10 Dec) |
+| ST11 | Saved plays (My plays): the trim of the newest 20 reads the list outside its write, so a play starred in between could be trimmed | save systems | 1 | 1 | 1 | **5** | open (review 10 Dec) |
+| ST12 | Steam Deck text entry: Import a code (Teams & Players) and Import career need the clipboard or a file picker, which a pad can't reach in Game Mode; offer the pad picker there or Steam's floating text input (steamworks.js utils) | Steam | 2 | 1 | 2 | **10** | open (review 10 Dec) |
+| ST13 | Steam Deck button names: the game says LB, RT, View, Start; the Deck prints L1, R2, the View and Menu marks. Valve accepts Xbox names; map them when on a Deck | Steam | 1 | 1 | 2 | **5** | open (review 10 Dec) |
 | ST7 | Keep the Steam build scripts (`app_build`, depot `.vdf`, no secrets) in the repo and check them with `check_steam_build.py --strict` in CI | Steam | 2 | 1 | 1 | **15** | open |
 | GDS1 | Profile level 27 unlocks nothing since sujood was removed: put Finger to the sky there | game design | 2 | 1 | 1 | **15** | open |
 | A5 | One player intent per frame from every device | architecture | 3 | 3 | 4 | **12** | open (after A1) |

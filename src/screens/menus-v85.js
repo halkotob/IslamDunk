@@ -2,7 +2,7 @@
 // Lists had grown past the bottom of the screen (Quick Play had 7 entries, Settings 16). Every list
 // is now 6 entries or fewer, grouped by what you're trying to do. Groups can nest.
 //   Title:    Career • Quick Play • Online • Teams & Players • Options
-//   Quick Play: Play a game ▸ (1 player, 2 players co-op, 3 on 3) • Barakah Run • Mini games •
+//   Quick Play: Play a game ▸ (1 player, 2 players ▸, 3 on 3, Tournament, League) • Barakah Run • Mini games •
 //               Daily challenges ▸ • Tutorial
 //   Options:  Profile • Settings • Extras ▸ (Fun modes, Achievements, Personal bests) • How to play • About
 //   Settings: Game • Controls & camera • Sound & display, each opening its own short list
@@ -18,7 +18,10 @@
     const menu = [];
     if (all.Career) menu.push(all.Career);
     const qp = [];
-    const play = get('1 player', '2 players co-op', '2 players versus', '2 players head to head (1 on 1)', '3 on 3 (beta)');   // (v9.36.1: the two local head-to-head modes)
+    // (v9.37.0: the three modes for two players on this device in their own list: every list stays at 6 or fewer)
+    const two = get('Co-op', 'Versus', 'Head to head (1 on 1)'), play = get('1 player');
+    if (two.length) play.push({ label: '2 players', sub: two });
+    play.push(...get('3 on 3 (beta)'));
     if (play.length) qp.push({ label: 'Play a game', sub: play });
     qp.push(...get('Barakah Run', 'Mini games'));
     const daily = get('Daily Scenario', 'Daily Hot Spot Challenge');

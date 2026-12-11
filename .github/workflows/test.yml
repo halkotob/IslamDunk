@@ -64,6 +64,28 @@ jobs:
           name: test-output-${{ strategy.job-index }}
           path: tests/output/
           if-no-files-found: ignore
+  # (docs/plans/steam.md, step 1) the Steam app folders for Windows and Linux, the SteamPipe scripts checked
+  # (placeholder IDs until the app is approved), and the Steam Linux folder played through as Steam starts it
+  steam:
+    name: steam build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # owners-only online (step 4): the Worker's /pass and /ice with a fake Steam, the app's ticket-for-pass trade
+      - run: node worker/ice/test/worker.test.mjs && node worker/ice/test/pass.test.mjs && node tests/steam-pass-main.cjs
+      - run: npm run build:steam
+      # (each Linux depot leaves out chrome-sandbox: the checker lists it as excluded)
+      - run: npm run check:steam | tee check.txt && test "$(grep -c '1 excluded' check.txt)" = 2
+      - run: rm -f release/steam/*/linux-unpacked/chrome-sandbox && xvfb-run -a node tests/electron.mjs --packaged release/steam/full/linux-unpacked
+      # Steam in the app without a Steam client: off with no App ID; with App ID 480 the native module loads and init fails
+      # quietly; the demo edition, and its progress in the full game
+      - run: xvfb-run -a node tests/steam-desktop.mjs --packaged release/steam/full/linux-unpacked
   summary:
     needs: full
     if: always()

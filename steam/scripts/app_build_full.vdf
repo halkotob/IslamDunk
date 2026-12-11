@@ -1,0 +1,17 @@
+// Islam Dunk (full game): SteamPipe app build. PLACEHOLDER IDs (1000, 1001, 1002) until Valve approves the app:
+// replace them with the App ID and the two depot IDs from Steamworks (steam/README.md). No logins in this repo.
+// Content: npm run build:steam (release/steam/full/). Check: npm run check:steam. Upload: steam/README.md.
+"AppBuild"
+{
+    "AppID"       "1000"
+    "Desc"        "Islam Dunk full game (set by the upload command)"
+    "ContentRoot" "../../release/steam/full/"
+    "BuildOutput" "../../release/steam/output/"
+    "Preview"     "1"         // a dry run until the IDs are real: writes the manifest and logs, uploads nothing
+
+    "Depots"
+    {
+        "1001" "depot_build_full_windows.vdf"
+        "1002" "depot_build_full_linux.vdf"
+    }
+}

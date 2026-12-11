@@ -1,0 +1,13 @@
+// Islam Dunk (full game), Linux depot (Steam Deck runs it natively). PLACEHOLDER DepotID: the Linux depot's ID.
+// In Steamworks: this depot's OS is Linux + SteamOS; launch option: islam-dunk (no arguments: steam/README.md)
+"DepotBuild"
+{
+    "DepotID" "1002"
+    "FileMapping"
+    {
+        "LocalPath" "linux-unpacked/*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+    "FileExclusion" "linux-unpacked/chrome-sandbox"   // Chromium's setuid helper: Steam can't keep its root ownership, so it's left out
+}

@@ -1,0 +1,17 @@
+// Islam Dunk Demo (the free demo): SteamPipe app build. PLACEHOLDER IDs (2000, 2001, 2002) until Valve approves the app:
+// replace them with the App ID and the two depot IDs from Steamworks (steam/README.md). No logins in this repo.
+// Content: npm run build:steam (release/steam/demo/). Check: npm run check:steam (both apps). Upload: steam/README.md.
+"AppBuild"
+{
+    "AppID"       "2000"
+    "Desc"        "Islam Dunk demo (set by the upload command)"
+    "ContentRoot" "../../release/steam/demo/"
+    "BuildOutput" "../../release/steam/output/"
+    "Preview"     "1"         // a dry run until the IDs are real: writes the manifest and logs, uploads nothing
+
+    "Depots"
+    {
+        "2001" "depot_build_demo_windows.vdf"
+        "2002" "depot_build_demo_linux.vdf"
+    }
+}

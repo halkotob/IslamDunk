@@ -109,6 +109,8 @@ import { storyTests } from './story.mjs';
 import { blockReachTests } from './block-reach.mjs';
 import { hubTests } from './hub-layout.mjs';
 import { replayTests } from './replays.mjs';
+import { steamTests } from './steam.mjs';
+import { passTests } from './pass.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -2041,6 +2043,8 @@ Object.assign(T, hubTests({ newContext, open }));   // v9.6.2 the career hub's l
 Object.assign(T, animFixTests({ newContext, open }));   // v9.16.1 animation fixes and retirements (tests/anim-fix.mjs)
 Object.assign(T, cpuStyleTests({ newContext, open }));   // v9.16 CPU moves and dunks by ratings (tests/cpu-style.mjs)
 Object.assign(T, audioTests({ newContext, open }));   // v9.13 sound variants, crowd tiers, the sound list, Studio coverage (tests/audio.mjs)
+Object.assign(T, steamTests({ newContext, open }));
+Object.assign(T, passTests({ newContext, open }));   // v9.38.0 owners-only online: passes on host and join (tests/pass.mjs)   // v9.37.0 Steam: achievement API names (tests/steam.mjs)
 Object.assign(T, replayTests({ newContext, open }));   // v9.33.0 save any play, My plays, share (tests/replays.mjs)
 Object.assign(T, STUDIO_TESTS);   // the Review Studio (tests/studio.mjs)
 Object.assign(T, STUDIO_PHONE_TESTS);   // v9.21.1 the Studio on a phone (tests/studio-phone.mjs)
@@ -2065,7 +2069,7 @@ const HEAVY = new Set([
   // over 13 s each when run alone on the 2-core container (v9.17.1 times), so the fast tier fits 3 minutes there
   'league-calibration', 'lag-profiles', 'studio', 'cpu-league', 'hub-layout', 'career-run', 'world-robust', 'world-visual',
   'league-formats', 'league-determinism', 'league-layout', 'league-time', 'cpu-handle', 'v863', 'career-intro', 'v867',
-  'gamepad', 'phase5', 'career', 'v95', 'v99', 'plays-share',   // (v9.33.0: plays-share records two videos in real time and opens four pages)
+  'gamepad', 'phase5', 'career', 'v95', 'v99', 'plays-share', 'steam-deck',   // (v9.33.0: plays-share records two videos in real time and opens four pages)
   // the online tests that have to run alone (SERIAL), except rb-one, rb-fun and rb-freeze
   'rb-same', 'rb-determinism', 'rb-flow', 'rb-rollback', 'rb-taunt', 'rb-online', 'rb-resync', 'rb-settings',
   'rb-touch', 'rb-plays', 'rb-slow', 'rb-lightning', 'rb-horse', 'rb-brun', 'rb-kotc', 'rb-sounds', 'rb-linkdrop', 'rb-hostile', 'phone-text-size', 'rb-holdtap', 'nav-census', 'fouls-kept', 'net-rate', 'net-modes', 'net-version', 'net-report', 'online-fb', 'online-room', 'online-custom']);
