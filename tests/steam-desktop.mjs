@@ -92,7 +92,9 @@ check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.erro
   check('save file: a file changed on another computer wins over this page, whatever the clocks say', c1.v === 'cloud', JSON.stringify({ page: c1.v }));
   // the demo and the full game share the page's storage: a demo session doesn't overwrite the full game's save
   await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: async () => { localStorage.setItem('islamdunk.st8', 'full'); await new Promise(r => setTimeout(r, 700)); } });
-  await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1', ISLAMDUNK_EDITION: 'demo' }, page: async () => { localStorage.setItem('islamdunk.st8', 'demo'); await new Promise(r => setTimeout(r, 700)); } });
+  // (packaged: the demo app itself, as ISLAMDUNK_EDITION only works unpackaged)
+  const demoApp = PACKAGED ? { dir: path.join(ROOT, 'release/steam/demo/linux-unpacked'), exe: 'islam-dunk-demo' } : {};
+  await run(null, { ...demoApp, userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1', ISLAMDUNK_EDITION: 'demo' }, page: async () => { localStorage.setItem('islamdunk.st8', 'demo'); await new Promise(r => setTimeout(r, 700)); } });
   const c2 = await run(null, { userData: ud, env: { ISLAMDUNK_NO_DIALOGS: '1' }, page: () => localStorage.getItem('islamdunk.st8') });
   const fileNow = JSON.parse(fs.readFileSync(file, 'utf8')).items['islamdunk.st8'];
   check('save file: a demo session in between leaves the full game\'s save as it was', c2.v === 'full' && fileNow === 'full', JSON.stringify({ page: c2.v, file: fileNow }));
