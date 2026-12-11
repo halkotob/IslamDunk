@@ -13,6 +13,7 @@
 //                      back to each src/ file; any change under src/ or web/ reloads the page.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import MagicString, { Bundle } from 'magic-string';
 
 const PLACEHOLDER = '%%GAME_SCRIPT%%';
@@ -29,13 +30,39 @@ export function gameScript(root) {
   return readManifest(root).map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('');
 }
 
+// The desktop app's Content-Security-Policy (ST9): the page runs only its own two inline scripts (by hash) and the
+// Firebase SDK, talks only to Firebase and the relay Worker, and loads no frames or plugins. (The web build has none:
+// GitHub Pages can't send headers, and claude.ai frames it.) Online peers send data, never code; this keeps it so.
+export const DESKTOP_HOSTS = {
+  // (wildcards: the database moves a connection to an s-*.firebaseio.com host; there's no 'unsafe-eval', so a JSONP
+  // callback can't be turned into code)
+  script: ['https://www.gstatic.com', 'https://*.firebaseio.com'],            // the Firebase SDK; its long-polling fallback
+  connect: ['https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.googleapis.com', 'https://islamdunk-ice.islamdunk.workers.dev'],
+};
+export function desktopCsp(html) {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' ${hashes.join(' ')} ${DESKTOP_HOSTS.script.join(' ')}`,
+    `connect-src 'self' ${DESKTOP_HOSTS.connect.join(' ')}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
+  ].join('; ');
+  return `<meta http-equiv="Content-Security-Policy" content="${csp}">`;
+}
+
 export function pageHtml(root, { electron = false } = {}) {
   const shell = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   if (!shell.includes(PLACEHOLDER)) throw new Error('web/index.html is missing ' + PLACEHOLDER);
   let html = shell.replace(PLACEHOLDER, () => gameScript(root));
   if (electron) {
     const bridge = fs.readFileSync(path.join(root, 'electron/renderer-bridge.js'), 'utf8');
+    if (!html.includes('<script>\n') || !html.includes('<head>\n')) throw new Error('web/index.html: <head> or <script> not on a line of its own (CRLF line endings?): no save bridge or CSP');
     html = html.replace('<script>\n', () => '<script>\n' + bridge + '</script>\n<script>\n');   // bridge runs first
+    html = html.replace('<head>\n', () => '<head>\n' + desktopCsp(html) + '\n');
   }
   return html;
 }

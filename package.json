@@ -1,7 +1,7 @@
 {
   "name": "islam-dunk",
   "productName": "Islam Dunk",
-  "version": "9.38.0",
+  "version": "9.39.0",
   "description": "Islam Dunk: 2v2 masjid-league arcade basketball",
   "private": true,
   "type": "module",
@@ -17,6 +17,7 @@
     "build:electron": "vite build --mode electron && electron-builder --dir --config electron/electron-builder.yml",
     "build:steam": "node scripts/build-steam.mjs",
     "steam:art": "vite build --mode web && node tools/steam-art.mjs",
+    "steam:shots": "vite build --mode web && node tools/steam-shots.mjs",
     "steam:achievements": "vite build --mode web && node tools/steam-achievements.mjs",
     "check:steam": "python3 .claude/skills/steam-publish/scripts/check_steam_build.py steam/scripts/app_build_full.vdf --strict && python3 .claude/skills/steam-publish/scripts/check_steam_build.py steam/scripts/app_build_demo.vdf --strict",
     "dist:electron": "vite build --mode electron && electron-builder --config electron/electron-builder.yml",
@@ -39,7 +40,7 @@
     "sound-list": "node tools/sound-list.mjs"
   },
   "devDependencies": {
-    "electron": "^38.0.0",
+    "electron": "^45.7.0",
     "electron-builder": "^26.0.0",
     "magic-string": "^0.30.0",
     "playwright": "~1.56.1",

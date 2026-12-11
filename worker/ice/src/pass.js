@@ -18,6 +18,7 @@
 // Vars (wrangler.toml): STEAM_APP_ID (the full game's App ID), PASS_TTL (seconds, default 14400 = 4 h)
 
 export const IDENTITY = 'islamdunk';
+export const SLACK = 5 * 60000;                          // clocks disagree: a pass is good for 5 minutes past its expiry
 const STEAM = 'https://partner.steam-api.com';
 
 export const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -32,13 +33,13 @@ const keys = new Map();                                    // secret text -> { s
 async function keyset(env) {
   const raw = env.PASS_PRIVATE_KEY;
   if (!raw) return null;
-  if (!keys.has(raw)) {
+  if (!keys.has(raw)) try {
     const der = unb64(raw), sign = await crypto.subtle.importKey('pkcs8', der, { name: 'Ed25519' }, true, ['sign']);
     keys.set(raw, {
       sign, pub: (await crypto.subtle.exportKey('jwk', sign)).x,                // the public key (raw, base64url), as the game has it
       hmac: await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', der), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     });
-  }
+  } catch (e) { return null; }                             // a malformed secret: as if not configured (never a crash)
   return keys.get(raw);
 }
 
@@ -62,7 +63,7 @@ export async function checkPass(pass, publicKey, now = Date.now()) {
     const key = await crypto.subtle.importKey('raw', unb64u(publicKey), { name: 'Ed25519' }, false, ['verify']);
     if (!await crypto.subtle.verify({ name: 'Ed25519' }, key, unb64u(sig), enc(body))) return null;
     const p = JSON.parse(new TextDecoder().decode(unb64u(body)));
-    return p && p.v === 1 && typeof p.s === 'string' && p.exp * 1000 > now ? p : null;
+    return p && p.v === 1 && typeof p.s === 'string' && p.exp * 1000 > now - SLACK ? p : null;
   } catch (e) { return null; }
 }
 
@@ -89,12 +90,29 @@ export const STORES = {
   }
 };
 
+// the body, at most `max` bytes, whatever Content-Length says (a streamed body has none)
+async function readCapped(request, max) {
+  if (+(request.headers.get('Content-Length') || 0) > max) throw new Error('big');
+  if (!request.body) return '';
+  const rd = request.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { try { await rd.cancel(); } catch (e) {} throw new Error('big'); }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
 export async function handlePass(request, env, json) {
   if (request.method !== 'POST') return json(405, { error: 'method' });
-  const len = +(request.headers.get('Content-Length') || 0);
-  if (len > 8192) return json(413, { error: 'too big' });
+  let text;
+  try { text = await readCapped(request, 8192); } catch (e) { return json(413, { error: 'too big' }); }
   let body;
-  try { body = JSON.parse(await request.text()); } catch (e) { return json(400, { error: 'json' }); }
+  try { body = JSON.parse(text); } catch (e) { return json(400, { error: 'json' }); }
   const check = body && Object.prototype.hasOwnProperty.call(STORES, body.store) ? STORES[body.store] : null;
   if (!check) return json(400, { error: 'store' });
   if (!env.PASS_PRIVATE_KEY) return json(503, { error: 'not configured' });
@@ -102,5 +120,5 @@ export async function handlePass(request, env, json) {
   try { r = await check(env, body); } catch (e) { return json(e.status || 502, { error: 'upstream' }); }
   if (!r.account) return json(r.status || 403, { error: r.error || 'refused' });
   const out = await makePass(env, body.store, r.account);
-  return out ? json(200, out) : json(503, { error: 'not configured' });
+  return out ? json(200, Object.assign(out, { now: Math.floor(Date.now() / 1000) })) : json(503, { error: 'not configured' });   // (now: the game corrects its clock by it)
 }

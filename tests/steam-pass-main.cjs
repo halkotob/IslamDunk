@@ -17,7 +17,7 @@ const m = require(path.join(__dirname, '..', 'electron', 'steam.cjs')), S = m.St
   assert.deepEqual(posts[0], { store: 'steam', ticket: 'abcd' });
   assert.equal(cancelled, 1, 'the ticket is cancelled after use');
   assert.equal((await m.steamPass(ok)).pass, 'x.y'); assert.equal(posts.length, 1, 'kept until near its expiry');
-  assert.equal((await m.steamPass(ok, Date.now() + 4 * 3600e3 - 60e3)).pass, 'x.y'); assert.equal(posts.length, 2, 'renewed 15 minutes before it expires');
+  assert.equal((await m.steamPass(ok, Date.now() + 3.5 * 3600e3)).pass, 'x.y'); assert.equal(posts.length, 2, 'renewed an hour before it expires');
   S.pass = null;
   assert.equal((await m.steamPass(async () => ({ ok: false, status: 403, json: async () => ({ error: 'not owned' }) }))).error, 'not-owned');
   assert.equal((await m.steamPass(async () => ({ ok: false, status: 401, json: async () => ({}) }))).error, 'ticket');

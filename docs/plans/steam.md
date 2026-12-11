@@ -113,7 +113,7 @@ Done (11 Dec), waiting on the owner to go live (the App ID, a publisher Web API 
   pass: `{ v, s: 'steam', a, exp, iat }`, Ed25519, 4 hours. `a` is an HMAC of the Steam id, not the id (the other
   player can read the pass). `/ice` takes a pass from any origin (the desktop app's page is `file://`, which had no
   TURN before), and `ICE_NEEDS_PASS = "1"` makes TURN pass-only (for S9; "0" now so the web and phones keep the relay).
-- **Desktop app** (`electron/steam.cjs` `steamPass`): a ticket from Steam, traded at the Worker, kept until 15 minutes
+- **Desktop app** (`electron/steam.cjs` `steamPass`): a ticket from Steam, traded at the Worker, kept until an hour
   before it expires. The full game only; the demo never asks.
 - **Game** (`src/online/pass.js`): store builds (`islamDunkNative.storeBuild`) ask for a pass once `ONLINE_PASS_KEY`
   is set. Hosting and joining wait for it ("Checking with Steam that this copy of Islam Dunk is yours..."), and a
@@ -163,6 +163,12 @@ from a seeded CPU game's dunk and the game's logo, in two looks (A: the dunk ful
 edge; B: the green brand tile with the dunk framed), plus a contact sheet, into `release/steam/art/` (outside git
 until approved). The content survey's AI answers: draft in `docs/steam/content-survey.md`.
 
+Text and screenshots (11 Dec, 9.39.0): `docs/steam/store/store-page.md` (short description, About This Game, the
+Early Access answers, tags, the features to tick and why, languages, system requirements), and `npm run steam:shots`
+(`tools/steam-shots.mjs`): 1920×1080 shots of the real game, a CPU game held at the top of a dunk and screens set up
+as the phone audit sets them, into `release/steam/shots/`. Waiting on the owner: the art look, the shots to use, the
+text's edits, the Early Access length and pricing answers.
+
 ### 7. Lock the web version (S9)
 
 When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo
@@ -176,6 +182,33 @@ App IDs into the scripts, depots and launch options, a password-protected beta b
 build review, then Release (by hand). Mostly the owner's clicks in Steamworks: a checklist in `docs/steam/release.md`.
 
 **Done when** the game is out in Early Access.
+
+The checklist (11 Dec): `docs/steam/release.md`.
+
+## Review (11 Dec), with the skills (9.39.0)
+
+Three agents: security-review on the online passes, save-systems + security-review on the desktop saves, the CSP and
+Electron 45, steam-publish + game-ui-ux on the store text, the release checklist and the screenshots. Fixed:
+- Passes: renewed 45 minutes before they run out (the app's cache keeps one until an hour before); a guest or host
+  already let in isn't dropped when a pass runs out mid-game; the relay's clock (`now` in its reply) corrects a
+  player's clock, with 5 minutes' slack on both sides. The relay: a streamed body is capped at 8 KB, a malformed
+  `PASS_PRIVATE_KEY` is "not configured" (TURN keeps working), the rate limit runs before the pass check.
+- Saves: the page's copy wins over the file only when the file still holds this install's last write
+  (`islamdunk-save.json.written`, outside the Cloud pattern) and the page has later writes. One stamp key per edition
+  (the demo and the full game share localStorage). A failing write is retried every 2 s and reported after 3 in a
+  row, once a session. `.bak` is checked for a newer version only when the main file can't be read. The build fails
+  if `web/index.html` has CRLF line endings (no bridge, no CSP otherwise).
+- Store text: Barakah Run described as it is (a vow, 9 stops, upgrades, the Champions; trivia is the Hikmah
+  challenge in every game), the career to the Ummah Cup (Chapter 5), no Deck claim before the Deck review, no other
+  stores named, the creator and Hikmah challenges added, tags, a requirements tab per OS. Release checklist: the
+  price, Manage pricing and discounts, the demo can launch before the full game, capsule and screenshot rules, a Linux
+  check, and `ICE_NEEDS_PASS` only once every online store build has passes.
+- Screenshots: gameplay first (a dunk, a power-up, the Hikmah challenge, the story, the masjid, the dunk lab, the
+  daily scenario, the online gym, the league), no toasts, never the splash.
+Left as decisions or notes: free-weekend players get a pass (Steam reports `ownsapp`; require `permanent` if not
+wanted); a harvested pass can fetch TURN from a web page (the accepted reuse limit); online over Firebase's
+long-polling under the CSP is reasoned, not run here (no network to Firebase in this container): check it on a real
+connection; Electron 42+ downloads its binary on first run.
 
 ## Review (10 Dec), with the skills
 

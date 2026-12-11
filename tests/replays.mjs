@@ -133,9 +133,18 @@ export function replayTests({ newContext, open }) {
       Game.screen = 'title'; goTitle();                                          // (the demo match takes over M: the play is drawn from storage alone)
       const back = (await playsAll()).find(q => q.id === rec.id), fr2 = playUnpack(await playInflate(back.data, back.z)), meta = playScene(back);
       const B = makeCanvas(960, 540); playDraw(B.getContext('2d'), { frames: fr2, idx: 1, label: 'PLAY' }, meta, si, {}, 0, 960, 540, true);
-      const a = A.getContext('2d').getImageData(0, 0, 960, 540).data, b = B.getContext('2d').getImageData(0, 0, 960, 540).data; let diff = 0;
-      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
-      return { pct: Math.round(diff / (960 * 540) * 10000) / 100, a: A.toDataURL('image/png'), b: B.toDataURL('image/png'), demo: M.attract };
+      // (9.39.0: as plays-share since 9.37.0. A saved play keeps positions to a fraction of a unit, so edges move by under
+      // a pixel, and which ones depends on the unseeded game: 0.3 to 1.3 % of pixels by a plain diff. A pixel now counts as
+      // different only if nothing within 1 px of it in the other picture matches; and the check must still catch a wrong
+      // frame: the same play 90 frames earlier has to differ by at least 3 times as much.)
+      const px = C => C.getContext('2d').getImageData(0, 0, 960, 540).data, a = px(A), b = px(B);
+      const W2 = makeCanvas(960, 540); playDraw(W2.getContext('2d'), { frames: fr2, idx: 1, label: 'PLAY' }, meta, si - 90, {}, 0, 960, 540, true); const w = px(W2);
+      const apart = (P, Q) => { let raw = 0, n = 0; for (let i = 0; i < P.length; i += 4) { if (Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2]) <= 60) continue; raw++;
+        const p = i / 4, x = p % 960, y = (p / 960) | 0; let ok = false;
+        for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1 && !ok; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= 960 || Y >= 540) continue; const j = (Y * 960 + X) * 4; ok = Math.abs(P[i] - Q[j]) + Math.abs(P[i + 1] - Q[j + 1]) + Math.abs(P[i + 2] - Q[j + 2]) <= 60; }
+        if (!ok) n++; } return [Math.round(raw / (960 * 540) * 10000) / 100, Math.round(n / (960 * 540) * 10000) / 100]; };
+      const [rawPct, pct] = apart(a, b), [, wrongPct] = apart(w, b);
+      return { pct, rawPct, wrongPct, a: A.toDataURL('image/png'), b: B.toDataURL('image/png'), demo: M.attract };
     });
     try { const out = path.join(ROOT, 'tests/output'); fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(path.join(out, 'plays-live.png'), Buffer.from(r.same.a.split(',')[1], 'base64')); fs.writeFileSync(path.join(out, 'plays-watched.png'), Buffer.from(r.same.b.split(',')[1], 'base64')); } catch (e) {}
@@ -187,7 +196,7 @@ export function replayTests({ newContext, open }) {
     await pill(); touch.push(await t.evaluate(() => Game.screen));
     r.touch = touch; await c4.close(); errs.push(...e4);
     const ok = r.limit.count === 23 && r.limit.starred.join() === '1,2,3' && r.limit.gone.join() === '0,4' && r.unstar.count === 22 && !r.unstar.has1
-      && r.same.pct <= 1 && r.same.demo && r.legacy && r.legacy.overlay && r.legacy.t > 0.2
+      && r.same.pct <= 0.75 && r.same.wrongPct >= 3 * Math.max(r.same.pct, 0.5) && r.same.demo && r.legacy && r.legacy.overlay && r.legacy.t > 0.2
       && r.keyboard.join() === '1,true,1,myplays:false,title' && r.menus.labels.indexOf('My plays') >= 0 && r.menus.labels.indexOf('My plays') === r.menus.labels.indexOf('Settings') - 1 && r.menus.myClipsGone
       && r.menus.pause.indexOf('My plays') === r.menus.pause.indexOf('Save play (V)') + 1 && r.menus.opened === 'myplays' && r.menus.back === 'play:true'
       && r.pad.join() === 'true,myplays:false,title' && r.touch.join() === 'true,myplays:false,title' && !errs.length;
