@@ -165,7 +165,10 @@ export const TARGETS_JS = `(() => {
     const w = own ? (b - a + 1) * k : 0, h = own ? (d - c + 1) * k : 0;
     // what stops it growing on its short side: the controls just past its edges
     const nb = !own ? [who(cx, cy)] : w <= h ? [who(a - 1, cy), who(b + 1, cy)] : [who(cx, c - 1), who(cx, d + 1)];
-    out.push({ label: lab, drawn: [Math.round(r.w * k), Math.round(r.h * k)], area: [Math.round(w), Math.round(h)], short: Math.round(Math.min(w, h)), by: nb.filter(Boolean).map(q => R.indexOf(q)) });
+    // (v9.37.0: same = taken over by a copy of itself in the same place; told by the rectangle, not the label, which
+    // WebKit's text capture can miss for one of the two copies)
+    const tw = !own && nb[0], same = !!tw && tw !== r && Math.abs(tw.x - r.x) <= 1 && Math.abs(tw.y - r.y) <= 1 && Math.abs(tw.w - r.w) <= 1 && Math.abs(tw.h - r.h) <= 1;
+    out.push({ label: lab, drawn: [Math.round(r.w * k), Math.round(r.h * k)], area: [Math.round(w), Math.round(h)], short: Math.round(Math.min(w, h)), by: nb.filter(Boolean).map(q => R.indexOf(q)), same });
   });
   for (const t of out) t.by = t.by.map(j => j >= 0 ? out[j].label : '?');
   // drawn controls that overlap. Fine: one drawn on top inside the other (an arrow on its row), or the same rectangle
@@ -193,7 +196,7 @@ export function tapReport(out) {
       if (t.short >= MIN_TAP) continue;
       const row = Object.assign({ screen: s.name }, t);
       if (PLAY_SCREENS.has(s.name)) exceptions.play.push(row);
-      else if (t.short === 0 && t.by.length === 1 && t.by[0] === t.label) exceptions.twice.push(row);
+      else if (t.short === 0 && t.by.length === 1 && (t.same || t.by[0] === t.label)) exceptions.twice.push(row);
       else if (t.short > 0 && t.by.length) exceptions.spacing.push(row);
       else problems.push(row);
     }
