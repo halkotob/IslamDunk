@@ -1536,9 +1536,12 @@ T['mobile'] = async ({ browser, base, tier, phones }) => {
     // v9.19.0: the Hikmah challenge on a phone: a real tap on the right answer, and the power-up comes at once (no picker)
     await p.evaluate(() => { const me = M.players[0]; for (const q of M.players) { q.nfx = null; q.boost = 0; } openTrivia(me); });
     await sleep(300);
-    const right = await p.evaluate(() => { const c = canvas.getBoundingClientRect(), sx = c.width / W, sy = c.height / H, i = Game.trivia.order.indexOf(0);
-      const q = Game.rects.filter(q => q.w === 560 && q.h === 40)[i]; return q ? { x: c.left + (q.x + q.w / 2) * sx, y: c.top + (q.y + q.h / 2) * sy, inside: q.x >= 0 && q.x + q.w <= W && q.y >= 0 && q.y + q.h <= H } : null; });
+    // (v9.37.0: WebKit on a slow CI runner can draw the card a frame or two later; wait for its answer rows. Rounded match, and a note when they never come)
+    await p.waitForFunction(() => Game.trivia && Game.rects.filter(q => Math.round(q.w) === 560 && Math.round(q.h) === 40).length >= 2, null, { timeout: 5000 }).catch(() => {});
+    const right = await p.evaluate(() => { const c = canvas.getBoundingClientRect(), sx = c.width / W, sy = c.height / H, i = Game.trivia ? Game.trivia.order.indexOf(0) : -1;
+      const q = Game.rects.filter(q => Math.round(q.w) === 560 && Math.round(q.h) === 40)[i]; return q ? { x: c.left + (q.x + q.w / 2) * sx, y: c.top + (q.y + q.h / 2) * sy, inside: q.x >= 0 && q.x + q.w <= W && q.y >= 0 && q.y + q.h <= H } : null; });
     r.answerFits = !!right && right.inside;
+    if (!r.answerFits) r.answerWhy = await p.evaluate(() => ({ trivia: !!Game.trivia, screen: Game.screen, rows: Game.rects.filter(q => q.w > 300).slice(0, 6).map(q => [q.x, q.y, q.w, q.h].map(v => +v.toFixed(1))) }));
     if (right && !name.includes('portrait')) { await p.touchscreen.tap(right.x, right.y);
       await p.waitForFunction(() => !Game.trivia, null, { timeout: 10000 }).catch(() => {});   // (the reveal closes after 1.8 s of game time)
       r.given = await p.evaluate(() => { const me = M.players[0]; return !Game.trivia && (noorActive(me) || (me.mate && me.mate.boost > 0)); }); }
