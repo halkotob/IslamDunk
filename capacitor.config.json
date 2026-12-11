@@ -1,0 +1,14 @@
+{
+  "appId": "com.masaajidgames.islamdunk",
+  "appName": "Islam Dunk",
+  "webDir": "dist/ios",
+  "backgroundColor": "#060c14",
+  "server": { "hostname": "islamdunk", "iosScheme": "capacitor" },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#060c14",
+    "scrollEnabled": false,
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false
+  }
+}

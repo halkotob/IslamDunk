@@ -39,7 +39,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install chromium
+      - run: npx playwright install chromium webkit   # (v9.37.0, Q2: WebKit for mobile-webkit and rb-touch-webkit)
       # (ci-health) the system libraries and fonts from apt, tried up to 3 times: run 39's runner reached no Ubuntu
       # archive ("Unable to locate package fonts-unifont"), and the next run's same step passed
       # (v9.17.6) the same fonts as the machine the screenshot baselines were made on: Inter, preferred for sans-serif,
@@ -48,7 +48,7 @@ jobs:
       - name: System libraries and the baseline fonts
         run: |
           for i in 1 2 3; do
-            sudo apt-get update && npx playwright install-deps chromium && sudo apt-get install -y --no-install-recommends fonts-inter && break
+            sudo apt-get update && npx playwright install-deps chromium webkit && sudo apt-get install -y --no-install-recommends fonts-inter && break
             [ $i = 3 ] && exit 1; echo "apt failed, trying again in 20 s"; sleep 20
           done
           sudo cp tests/ci/56-prefer-inter.conf tests/ci/12-unhinted-grayscale.conf /etc/fonts/conf.d/

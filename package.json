@@ -1,7 +1,7 @@
 {
   "name": "islam-dunk",
   "productName": "Islam Dunk",
-  "version": "9.36.1",
+  "version": "9.37.0",
   "description": "Islam Dunk: 2v2 masjid-league arcade basketball",
   "private": true,
   "type": "module",
@@ -32,9 +32,22 @@
     "review:census": "vite build --mode review && node tools/screen-census.mjs",
     "review:first-run": "vite build --mode web && node tools/review-first-run.mjs",
     "sfx:levels": "vite build --mode web && node tools/sfx-levels.mjs",
-    "sound-list": "node tools/sound-list.mjs"
+    "sound-list": "node tools/sound-list.mjs",
+    "build:ios": "vite build --mode ios",
+    "ios:sync": "vite build --mode ios && node scripts/ios-version.mjs && cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:sim": "bash scripts/ios-sim-smoke.sh"
   },
   "devDependencies": {
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/cli": "9.1.1",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.1.1",
+    "@capacitor/share": "9.0.2",
     "electron": "^38.0.0",
     "electron-builder": "^26.0.0",
     "magic-string": "^0.30.0",

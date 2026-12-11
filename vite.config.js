@@ -4,6 +4,7 @@
 //   npm run build:web        dist/web/       single-file web build (GitHub Pages, claude.ai)
 //   npm run build:electron   dist/electron/  renderer for the desktop app, then packaged by electron-builder
 //   npm run build:review     dist/review/    the Review Studio (see review mode below; not part of the game)
+//   npm run build:ios        dist/ios/       the iPhone app's web folder (Capacitor copies it into ios/; v9.37.0)
 import { defineConfig } from 'vite';
 import islamDunk, { EMPTY_ENTRY } from './tools/vite-plugin-islamdunk.js';
 import reviewStudio from './tools/vite-plugin-review.js';
@@ -18,7 +19,7 @@ export default defineConfig(({ mode }) => {
     server: { port: 5174, open: false },
     build: { outDir: 'dist/review', emptyOutDir: true, minify: false, modulePreload: false, rollupOptions: { input: { review: 'review.html' } } },
   };
-  const target = mode === 'electron' ? 'electron' : 'web';
+  const target = mode === 'electron' ? 'electron' : mode === 'ios' ? 'ios' : 'web';
   return {
     root: '.',
     base: './',
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
     plugins: [islamDunk({ target })],
     server: { port: 5173, open: false },
     build: {
-      outDir: target === 'electron' ? 'dist/electron' : 'dist/web',
+      outDir: target === 'electron' ? 'dist/electron' : target === 'ios' ? 'dist/ios' : 'dist/web',
       emptyOutDir: true,
       minify: false,                     // ship the same readable script as always
       modulePreload: false,
