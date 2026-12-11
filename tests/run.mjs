@@ -1852,7 +1852,8 @@ T['gamepad'] = async ({ browser, base }) => {
   await ev(() => { newMatch(TEAMS[0], TEAMS[1], { humans: [{ team: 0, slot: 0, pad: 0 }], fmt: { format: 'quarters', len: 120 } }); Game.screen = 'play'; Game.paused = false; M.introT = 0; });
   await p.waitForFunction(() => M.phase === 'live', null, { timeout: 15000 }).catch(() => {});
   await ev(() => { const me = M.players.find(q => q.human === 0); for (const q of M.players) if (q !== me) place(q, 200, 640); M.phase = 'live'; ball.shot = null; giveBall(me, 'inbound'); place(me, 500, 350); me.state = 'free'; window.__x0 = me.x; me.turbo = 100; });
-  await set(0, { axes: [0.5, 0] }); await sleep(500);
+  // (9.39.0: wait for the walk, up to 3 s, rather than a fixed 0.5 s: a loaded CI runner draws fewer frames in that time)
+  await set(0, { axes: [0.5, 0] }); await p.waitForFunction(() => { const me = M.players.find(q => q.human === 0); return me.x - window.__x0 > 30; }, null, { timeout: 3000 }).catch(() => {});
   out.walk = await ev(() => { const me = M.players.find(q => q.human === 0); return { moved: Math.round(me.x - window.__x0), speed: Math.round(Math.hypot(me.vx, me.vz)), turbo: me.cmd.turbo }; });
   await set(0, { axes: [1, 0], B: true }); await sleep(500);
   out.sprint = await ev(() => { const me = M.players.find(q => q.human === 0); return { turbo: me.cmd.turbo, speed: Math.round(Math.hypot(me.vx, me.vz)), drained: me.turbo < 100 }; });
