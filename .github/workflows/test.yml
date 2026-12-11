@@ -77,6 +77,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # owners-only online (step 4): the Worker's /pass and /ice with a fake Steam, the app's ticket-for-pass trade
+      - run: node worker/ice/test/worker.test.mjs && node worker/ice/test/pass.test.mjs && node tests/steam-pass-main.cjs
       - run: npm run build:steam
       # (each Linux depot leaves out chrome-sandbox: the checker lists it as excluded)
       - run: npm run check:steam | tee check.txt && test "$(grep -c '1 excluded' check.txt)" = 2

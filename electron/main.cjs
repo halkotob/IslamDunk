@@ -48,6 +48,7 @@ function userNamespaces() {
 }
 steamIpc(ipcMain);
 ipcMain.on('app:edition', e => { e.returnValue = EDITION; });
+ipcMain.on('app:storeBuild', e => { e.returnValue = STEAM_BUILD ? 'steam' : ''; });   // the game asks for online passes in store builds (src/online/pass.js)
 ipcMain.on('app:store', () => steamStore(shell));
 
 // ------------------------------------------------------------------ save file store

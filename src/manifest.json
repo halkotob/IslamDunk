@@ -155,6 +155,7 @@
     "online/v930-rb-minis.js",
     "online/v930-rb-brun.js",
     "online/v930-rb-kotc.js",
+    "online/pass.js",
     "screens/shot-chart.js",
     "screens/replays.js",
     "core/steam-link.js",

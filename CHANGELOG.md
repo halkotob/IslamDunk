@@ -1,5 +1,20 @@
 # Changelog
 
+## 9.38.0: online passes (owners-only online, ready to switch on)
+Only people who own the game will play online, across stores (docs/plans/steam.md S5, step 4). Everything is built
+and tested; it switches on once Valve gives the App ID and the relay Worker gets its keys (`worker/ice/README.md`,
+Turning it on). Until then nothing changes for anyone.
+- **The relay Worker** gains `POST /pass`: the Steam build's ticket is checked with Steam (the account owns the full
+  game) and traded for a pass, signed by the Worker, good for 4 hours. It carries no Steam id. `/ice` gives TURN
+  credentials to a pass holder from any page (so the desktop app gets the relay too), and can be set to give them
+  only with a pass once the web page is locked.
+- **The Steam build** asks for its pass when you host or join ("Checking with Steam that this copy of Islam Dunk is
+  yours..."). If Steam says no, or isn't running, the screen says so and Enter tries again. The host lets in only
+  a friend with a good pass; anyone else is told "This game is only for players who own Islam Dunk". The Steam build
+  also won't join a game that has no pass. The demo never asks: it has no online play.
+- Tests: the Worker with a fake Steam, the app's ticket trade with a fake Steam client, and two players in a lobby with
+  good, missing, forged and expired passes (`online-pass`).
+
 ## 9.37.0: getting ready for Steam
 The groundwork for an Early Access release on Steam with a free demo (docs/plans/steam.md: the owner's decisions and
 the steps). Nothing changes on the web or on phones apart from the menu below.

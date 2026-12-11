@@ -59,6 +59,9 @@ Times are Valve's at the time of writing (`.claude/skills/steam-publish`); check
    subdirectory). So a Windows PC and a Deck sync the same save. That's the full game's save file (`electron/main.cjs`;
    on Windows `%APPDATA%\Islam Dunk\saves`, on Linux `~/.config/Islam Dunk/saves`); its `.bak`, `.tmp` and the demo's
    file stay local. Save, then Cloud is on for developers only: test it on two computers, then enable it for all users.
+9. **Owners-only online** (docs/plans/steam.md S5): make the pass keys, add a publisher Web API key and the App ID to
+   the relay Worker, put the public key in the game. The steps are in `worker/ice/README.md` (Online passes, Turning
+   it on). Until then the Steam build plays online with everyone, as the web and phone builds do.
 
 ### The demo (its own App ID)
 

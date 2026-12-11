@@ -11,7 +11,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 
-const Steam = { on: false, appId: null, client: null, error: '', deck: false, relaunch: false, unlocked: new Set() };
+const Steam = { on: false, appId: null, client: null, error: '', deck: false, relaunch: false, edition: 'full', unlocked: new Set(), pass: null, passing: null };
 
 // the edition's App ID from electron/steam-config.json (appId for the full game, demoAppId for the demo), null until set
 function config() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'steam-config.json'), 'utf8')) || {}; } catch (e) { return {}; } }
@@ -29,6 +29,7 @@ function steamStore(shell) {
 // Steam itself started them (SteamAppId), never from the config, so they never relaunch through Steam.
 // Returns Steam; Steam.relaunch is true when Steam is starting the game again itself (this copy must stop at once).
 function steamStart(app, edition, steamBuild) {
+  Steam.edition = edition === 'demo' ? 'demo' : 'full';
   const id = +(process.env.ISLAMDUNK_STEAM_APPID || process.env.SteamAppId || 0) || (steamBuild ? configAppId(edition) : null);
   if (!id) { Steam.error = 'no App ID'; return Steam; }
   Steam.appId = id;
@@ -48,8 +49,40 @@ function steamUnlock(api) {
   try { const ok = Steam.client.achievement.activate(api); if (ok) Steam.unlocked.add(api); return ok; } catch (e) { return false; }
 }
 function steamInfo() { return { on: Steam.on, appId: Steam.appId, deck: Steam.deck || process.env.SteamDeck === '1', error: Steam.on ? '' : Steam.error }; }   // (deck: Steam sets SteamDeck=1 there)
+// An online pass (docs/plans/steam.md, S5; worker/ice/src/pass.js): a Steam Web API ticket, traded at the Worker for a
+// pass the other player's game can check. Kept until 15 minutes before it expires. The full game only (the demo has
+// no online play, and the Worker checks ownership of the full game anyway). Resolves { pass, exp } or { error }.
+// The URL: ISLAMDUNK_PASS_URL (tests), else passUrl in electron/steam-config.json.
+const PASS_IDENTITY = 'islamdunk';                         // must match IDENTITY in worker/ice/src/pass.js
+function passUrl() { const u = process.env.ISLAMDUNK_PASS_URL || config().passUrl; return typeof u === 'string' && /^https:\/\/[^\s]+\/pass$/.test(u) ? u : null; }
+async function steamPass(fetchImpl = fetch, now = Date.now()) {
+  if (Steam.pass && Steam.pass.exp * 1000 - now > 15 * 60000) return Steam.pass;
+  if (Steam.edition === 'demo') return { error: 'demo' };
+  if (!Steam.on) return { error: 'steam-off' };
+  const url = passUrl();
+  if (!url) return { error: 'no-url' };
+  if (Steam.passing) return Steam.passing;
+  Steam.passing = (async () => {
+    let ticket;
+    try { ticket = await Steam.client.auth.getAuthTicketForWebApi(PASS_IDENTITY, 10); } catch (e) { return { error: 'ticket' }; }
+    try {
+      const hex = Buffer.from(ticket.getBytes()).toString('hex');
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+      let r;
+      try { r = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ store: 'steam', ticket: hex }), signal: ctl.signal }); }
+      finally { clearTimeout(t); }
+      const b = await r.json().catch(() => null);
+      if (!r.ok || !b || typeof b.pass !== 'string' || !(b.exp > 0)) return { error: r.status === 403 ? 'not-owned' : r.status === 401 ? 'ticket' : 'server ' + r.status };
+      Steam.pass = { pass: b.pass.slice(0, 400), exp: +b.exp };
+      return Steam.pass;
+    } catch (e) { return { error: e && e.name === 'AbortError' ? 'timeout' : 'network' }; }
+    finally { try { ticket.cancel(); } catch (e) {} }
+  })();
+  try { return await Steam.passing; } finally { Steam.passing = null; }
+}
 function steamIpc(ipcMain) {
   ipcMain.on('steam:info', e => { e.returnValue = steamInfo(); });
+  ipcMain.handle('steam:pass', () => steamPass());
   ipcMain.on('steam:unlock', (e, list) => { for (const a of [].concat(list || []).slice(0, 200)) steamUnlock(a); });
 }
-module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc, steamStore };
+module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc, steamStore, steamPass };

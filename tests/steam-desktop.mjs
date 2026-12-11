@@ -17,6 +17,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const i = process.argv.indexOf('--packaged'), PACKAGED = i > 0;
 const DIR = PACKAGED ? path.resolve(ROOT, process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : 'release/steam/full/linux-unpacked') : null;
+const STEAM_BUILD_DIR = PACKAGED && /release[\\/]steam[\\/]/.test(DIR);   // npm run build:steam's folders (islamdunkStore=steam)
 const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`); if (!ok) failed++; };
 
@@ -45,6 +46,11 @@ async function run(appId, o = {}) {
 }
 const a = await run(null);
 check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.error === 'no App ID' && !a.page.on && a.steps && a.unlocked && !a.threw && !a.errs.length, JSON.stringify(a));
+// the online pass bridge: a Steam build says so (storeBuild), and with Steam off asks for no ticket and gets no pass
+{
+  const r = await run(null, { page: async () => { const n = window.islamDunkNative; return { store: n.storeBuild, pass: await n.steam.pass(), need: Pass.need() }; } });
+  check('online pass: a Steam build, Steam off: no pass ("steam-off"), online as before until the key is set', r.v.store === (STEAM_BUILD_DIR ? 'steam' : '') && r.v.pass && r.v.pass.error === 'steam-off' && r.v.need === false && !r.errs.length, JSON.stringify(r.v));
+}
 const b = await run(480);
 // a Steam Deck (Steam sets SteamDeck=1): the pad's prompts from the start, a trackpad (mouse) click keeps them, a key press
 // shows the keyboard's

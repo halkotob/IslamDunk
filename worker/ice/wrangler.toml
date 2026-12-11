@@ -1,5 +1,6 @@
 # Islam Dunk ICE worker: short-lived TURN credentials for the online direct link (see README.md).
-# Secrets are NOT here: set them with `wrangler secret put TURN_KEY_ID` and `wrangler secret put TURN_KEY_API_TOKEN`.
+# Secrets are NOT here: set them with `wrangler secret put` (TURN_KEY_ID, TURN_KEY_API_TOKEN; for online passes also
+# PASS_PRIVATE_KEY and STEAM_WEB_API_KEY, see README.md).
 name = "islamdunk-ice"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
@@ -8,6 +9,11 @@ compatibility_date = "2026-10-01"
 # Pages that may ask for credentials (exact origins, comma separated). Add your own domain here if the game moves.
 ALLOWED_ORIGINS = "https://halkotob.github.io,http://localhost:5173,http://127.0.0.1:5173"
 TTL = "3600"
+# Online passes (src/pass.js): the full game's Steam App ID (0 until Valve gives it), how long a pass lasts, and
+# whether TURN credentials need a pass ("1" once only owners play online, S9).
+STEAM_APP_ID = "0"
+PASS_TTL = "14400"
+ICE_NEEDS_PASS = "0"
 
 # Per-IP limit: 20 requests a minute (needs wrangler 4.36 or later). namespace_id is any number unique in your account.
 [[ratelimits]]

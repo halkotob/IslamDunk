@@ -106,6 +106,30 @@ pass. Tests with a fake Steam Web API.
 **Done when** two Steam builds with passes play online, a build without a pass (the demo, the old web page) is turned
 away with a clear message, and the online tests still pass.
 
+Done (11 Dec), waiting on the owner to go live (the App ID, a publisher Web API key, the key pair, a Worker deploy:
+`worker/ice/README.md`, Turning it on):
+- **Worker** (`worker/ice/src/pass.js`): `POST /pass` checks a Steam Web API ticket (`AuthenticateUserTicket` with the
+  identity `islamdunk`, then `CheckAppOwnership` of the full game; publisher-banned accounts are refused) and signs a
+  pass: `{ v, s: 'steam', a, exp, iat }`, Ed25519, 4 hours. `a` is an HMAC of the Steam id, not the id (the other
+  player can read the pass). `/ice` takes a pass from any origin (the desktop app's page is `file://`, which had no
+  TURN before), and `ICE_NEEDS_PASS = "1"` makes TURN pass-only (for S9; "0" now so the web and phones keep the relay).
+- **Desktop app** (`electron/steam.cjs` `steamPass`): a ticket from Steam, traded at the Worker, kept until 15 minutes
+  before it expires. The full game only; the demo never asks.
+- **Game** (`src/online/pass.js`): store builds (`islamDunkNative.storeBuild`) ask for a pass once `ONLINE_PASS_KEY`
+  is set. Hosting and joining wait for it ("Checking with Steam that this copy of Islam Dunk is yours..."), and a
+  refusal stays on that screen saying why (not owned, Steam not running, no connection; Enter tries again). The pass
+  goes in the lobby presence; the host lets in only a guest whose pass checks out (a forged or expired one doesn't),
+  in the lobby and mid-game, and lists the ones it turned away so their screen says "only for players who own Islam
+  Dunk". A store build leaves a host without a pass ("it has no online pass"). The pass rides along to the TURN Worker.
+- Choices made here (change if wanted): **Family Sharing** borrowers pass (Steam reports `ownsapp` for them); the web
+  and phone builds keep playing each other until S9 (they ask for no pass); a pass is not tied to one lobby, so a
+  modified client could reuse a friend's for 4 hours (accepted in S5).
+- Tests: `worker/ice/test/pass.test.mjs` (fake Steam: owner, not owner, bad ticket, banned, Steam down, forged,
+  changed and expired passes, `/ice` with and without), `tests/steam-pass-main.cjs` (the app's trade, with a fake Steam
+  client), `online-pass` in `tests/run.mjs` (two tabs: both with passes play a game; without, forged, expired turned
+  away; a store build leaves a passless host; no pass from the store; no key yet means as before), and the packaged
+  app's bridge in `tests/steam-desktop.mjs`. The other stores' checks (S5 point 4) come when those builds exist.
+
 ### 5. Steam Deck
 
 16:10 fills the screen (UX2), text at least 9 px at 1280×800, every screen by controller (the census already checks
