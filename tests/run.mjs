@@ -105,6 +105,7 @@ import { v921Tests } from './v921.mjs';
 import { audioTests } from './audio.mjs';
 import { cpuStyleTests } from './cpu-style.mjs';
 import { animFixTests } from './anim-fix.mjs';
+import { tutorialCamTests } from './tutorial-cam.mjs';
 import { storyTests } from './story.mjs';
 import { blockReachTests } from './block-reach.mjs';
 import { hubTests } from './hub-layout.mjs';
@@ -2041,6 +2042,7 @@ Object.assign(T, blockReachTests({ newContext, open }));   // v9.33 blocks reach
 Object.assign(T, storyTests({ newContext, open }));   // v9.22 the career story (tests/story.mjs)
 Object.assign(T, hubTests({ newContext, open }));   // v9.6.2 the career hub's layout (v9.22: the story hub; tests/hub-layout.mjs)
 Object.assign(T, animFixTests({ newContext, open }));   // v9.16.1 animation fixes and retirements (tests/anim-fix.mjs)
+Object.assign(T, tutorialCamTests({ newContext, open }));   // v9.39.1 the tutorial's camera stays on the lesson's basket (tests/tutorial-cam.mjs)
 Object.assign(T, cpuStyleTests({ newContext, open }));   // v9.16 CPU moves and dunks by ratings (tests/cpu-style.mjs)
 Object.assign(T, audioTests({ newContext, open }));   // v9.13 sound variants, crowd tiers, the sound list, Studio coverage (tests/audio.mjs)
 Object.assign(T, steamTests({ newContext, open }));

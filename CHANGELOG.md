@@ -1,5 +1,48 @@
 # Changelog
 
+## 9.39.1: the tutorial's camera stays on the basket the lesson is about
+Playtesters said the tutorial camera locked onto the wrong basket. Two causes, both measured:
+- **Defend, Steal and Block were set up at the wrong end.** You stood at the right end (x 900–1010) while the man
+  with the ball attacked the left basket (x 72). In Block he shot from about 900 units away, and the camera swung
+  186 units after the ball.
+- **Every step left the other players at the far end** (x 200–260). The camera keeps everyone in frame, so it
+  zoomed out to 0.65–0.85 (a match is 1.52–1.72) and slid away from the lesson.
+
+**The fix** (`src/screens/tutorial.js`):
+- **The defense lessons are at the end you defend**, mirrored from where they were, with you between him and the
+  rim, as the card says: Defend at x 340, Steal 360, Block 310.
+  - In Defend he drives at the rim first, then back out.
+  - In Block he shoots at the basket behind you.
+- **The other players wait on the sidelines**, level with the middle of the lesson and off its path.
+- **When a step sets up, the camera cuts to it** rather than panning across the court.
+- Dribble moves and Pass start nearer the basket you attack.
+
+Unchanged: the text, the order of the steps, what completes each one, the controls, achievements (still off in the
+tutorial), the career story's lessons and the match camera.
+
+**Before → after.** Each figure is the share of frames with the lesson's basket in view, with every step played by
+script; all four players were in frame 100% of the time both before and after.
+
+| Step | 667×300 | 960×540 |
+|---|---|---|
+| Dribble moves | 28% → 100% | 30% → 100% |
+| Defend | 1% → 100% | 31% → 100% |
+| Steal | 0% → 100% | 0% → 100% |
+| Block | 25% → 100% | 89% → 100% |
+| Shoot, Dunk, Layup, Pass | 100% → 100% | 100% → 100% |
+
+- **Block, where his shot goes:** the far basket → the basket behind you.
+- **Block, how far the camera moves when he shoots:** 186 → 136 units at 667×300; under 150 at both sizes.
+- **Zoom in the offense steps:** at least 0.65–0.85 → at least 1.0–1.3.
+- **Standing still for 5 seconds in each step:** 100% everywhere after. Before, it was 0–14% in Dribble moves,
+  Defend, Steal, Dunk and Pass.
+- Move and Sprint teach no basket, so only the players are checked there. The camera follows you as it should.
+
+**New test `tutorial-cam`** (fast tier, `tests/tutorial-cam.mjs`; `node tests/tutorial-cam.mjs` prints the table).
+It plays every step at 667×300 and 960×540, both scripted and standing still. It checks that the lesson's basket is
+in view at least 90% of the time and everyone is in frame, that his shot goes to the basket nearest you, and that
+the camera moves less than 150 units in Block. On the old code it fails in five steps.
+
 ## 9.38.0: online passes (owners-only online, ready to switch on)
 Only people who own the game will play online, across stores (docs/plans/steam.md S5, step 4). Everything is built
 and tested; it switches on once Valve gives the App ID and the relay Worker gets its keys (`worker/ice/README.md`,

@@ -7,23 +7,23 @@ const TUT = { on: false, i: 0, t: 0, s: {} };
 const tk = (kb, touch, pad) => Input.touchMode ? touch : (pad && Input.lastDev === 'pad') ? pad : kb;   // v8.7.0: pad wording when the pad was used last
 const TUT_STEPS = [
   { title: 'Move', text: () => tk('Move with W A S D (or the arrow keys).', 'Move with the stick on the left.', 'Move with the left stick or the D-pad.'),
-    setup() { tutPlace({ me: [380, 350] }); }, done: s => s.dist > 260 },
+    setup() { tutPlace({ me: [380, 350], park: true }); }, done: s => s.dist > 260 },
   { title: 'Sprint', text: () => tk('Hold Shift while you move to sprint. It uses stamina.', 'Push the stick past the dashed ring to sprint. It uses stamina.', 'Hold B (or RT) while you move to sprint. It uses stamina.'),
-    setup() { tutPlace({ me: [300, 350] }); }, done: s => s.sprint > 0.7 },
+    setup() { tutPlace({ me: [300, 350], park: true }); }, done: s => s.sprint > 0.7 },
   { title: 'Shoot', text: () => tk('Hold K to jump, let go at the top of your jump. A green flash means a perfect release.', 'Hold SHOOT to jump, let go at the top. A green flash means a perfect release.', 'Hold A to jump, let go at the top. A green flash means a perfect release.'),
-    setup() { tutPlace({ me: [1000, 300], ball: true }); }, done: s => s.shotDone },
+    setup() { tutPlace({ me: [1000, 300], ball: true, park: true }); }, done: s => s.shotDone },
   { title: 'Dunk', text: () => tk('Sprint at the rim with the ball and press K.', 'Sprint at the rim with the ball and press SHOOT.', 'Sprint at the rim with the ball (hold B) and press A.'),
-    setup() { tutPlace({ me: [830, 420], ball: true }); }, done: s => s.dunk },
+    setup() { tutPlace({ me: [830, 420], ball: true, park: true }); }, done: s => s.dunk },
   { title: 'Pass', text: () => tk('Tap J to pass to your partner. The pass type picks itself.', 'Tap PASS to throw it to your partner.', 'Tap X to pass to your partner. The pass type picks itself.'),
-    setup() { tutPlace({ me: [760, 300], mate: [1000, 520], ball: true }); }, done: s => s.passed },
+    setup() { tutPlace({ me: [940, 300], mate: [1080, 520], ball: true, park: true }); }, done: s => s.passed },
   { title: 'Dribble moves', text: () => tk('Press H while pushing a direction: crossover, spin or step-back. Double-tap H for your signature move.', 'Tap MOVE while pushing the stick: crossover, spin or step-back.', 'Flick the right stick a way: crossover, spin or step-back. Click the right stick for your signature move. (Y with the left stick works too.)'),
-    setup() { tutPlace({ me: [700, 350], opp: [790, 350], ball: true }); }, done: s => s.moved },
+    setup() { tutPlace({ me: [960, 350], opp: [1050, 350], ball: true, park: true }); }, done: s => s.moved },
   { title: 'Defend', text: () => tk('Hold H (or L) on defense: you guard your man, staying between him and the rim. Stay with him.', 'Hold DEFEND on defense: you guard your man, between him and the rim. Stay with him.', 'Hold Y on defense: you guard your man, staying between him and the rim. Stay with him.'),
-    setup() { tutPlace({ me: [980, 350], opp: [760, 330], oppBall: true }); }, done: s => s.guard > 2, drive: true },
+    setup() { tutPlace({ me: [340, 350], opp: [560, 330], oppBall: true, park: true }); }, done: s => s.guard > 2, drive: true },
   { title: 'Steal', text: () => tk('Get close to the ball and tap J to swipe at it. Reach across his body and it’s a foul.', 'Get close and tap STEAL to swipe at the ball.', 'Get close to the ball and tap X to swipe at it. Reach across his body and it’s a foul.'),
-    setup() { tutPlace({ me: [900, 350], opp: [860, 350], oppBall: true }); }, done: s => s.swiped },
+    setup() { tutPlace({ me: [360, 350], opp: [400, 350], oppBall: true, park: true }); }, done: s => s.swiped },
   { title: 'Block', text: () => tk('He’s going to shoot. Press K to jump and contest when he goes up.', 'He’s going to shoot. Press BLOCK to jump when he goes up.', 'He’s going to shoot. Press A to jump and contest when he goes up.'),
-    setup() { tutPlace({ me: [1010, 350], opp: [960, 350], oppBall: true }); TUT.s.shootAt = 1.4; }, done: s => s.contested },
+    setup() { tutPlace({ me: [310, 350], opp: [360, 350], oppBall: true, park: true }); TUT.s.shootAt = 1.4; }, done: s => s.contested },
   { title: 'You’re ready', text: () => 'That’s the whole game. Try a Quick Play match, and if you want it simpler, set Controls to Casual in Settings.', final: true }
 ];
 function tutMe() { return M.players.find(q => q.human === 0); }
@@ -31,7 +31,16 @@ function tutPlace(o) {
   const me = tutMe(), mate = me.mate, opp = me.opps[0], opp2 = me.opps[1];
   M.phase = 'live'; M.inb = null; M.check = null; M.bc = null; M.nextInbound = null; M.sideOut = null; M.ft = null; M.pendingEnd = false;
   for (const q of M.players) { q.v7 = {}; q.v8 = {}; q.buf = null; q.turbo = 100; q.winded = false; q.pick = null; }   // v8.6.3: each step starts with a live dribble
-  place(me, o.me[0], o.me[1]); place(mate, ...(o.mate || [260, 620])); place(opp, ...(o.opp || [240, 120])); if (opp2) place(opp2, 200, 640);
+  // v9.39.1: park: the others wait on the sidelines, level with the middle of the lesson (halfway between the ball and
+  // the basket it's about: the one you attack, or on defense the one you defend), off its path. The camera fits everyone,
+  // so players left at the far end dragged and widened the frame away from the lesson. Without park (the career story's
+  // lessons) the old spots at the left end.
+  const hp = o.oppBall ? attackHoop(1) : attackHoop(0), bx = o.oppBall && o.opp ? o.opp[0] : o.me[0], mid = clamp((bx + hp.x) / 2, 160, COURT.L - 160);
+  place(me, o.me[0], o.me[1]);
+  place(mate, ...(o.mate || (o.park ? [mid - 70, 610] : [260, 620])));
+  place(opp, ...(o.opp || (o.park ? [mid + 60, 110] : [240, 120])));
+  if (opp2) place(opp2, ...(o.park ? [mid + 30, 630] : [200, 640]));
+  if (o.park) M.camCut = true;                                          // everyone moved at once: cut to the lesson, don't pan across the court
   Object.assign(ball, { shot: null, pass: null, vx: 0, vy: 0, vz: 0, grabLock: 0 });
   if (o.ball) giveBall(me, 'inbound'); else if (o.oppBall) giveBall(opp, 'inbound'); else giveBall(mate, 'inbound');   // your partner holds it out of the way
   me.face = 1; opp.face = -1;
@@ -77,7 +86,8 @@ function tutCmd(q) {
   const me = tutMe();
   if (q === me.opps[0] && ball.owner === q) {
     const h = attackHoop(q.team);
-    if (st.drive) { const t = TUT.t % 6, tx = t < 3 ? 700 : 1000, tz = t < 3 ? 250 : 450, d = Math.hypot(tx - q.x, tz - q.z); if (d > 10) { c.mx = (tx - q.x) / d * 0.55; c.mz = (tz - q.z) / d * 0.55; } }
+    if (st.drive) { const t = TUT.t % 6, tx = t < 3 ? 280 : 580, tz = t < 3 ? 250 : 450,   // (v9.39.1: at the end you defend: at the rim first, then back out)
+      d = Math.hypot(tx - q.x, tz - q.z); if (d > 10) { c.mx = (tx - q.x) / d * 0.55; c.mz = (tz - q.z) / d * 0.55; } }
     if (TUT.s.shootAt && TUT.t > TUT.s.shootAt && q.state === 'free') { c.b = true; c.bHeld = true; TUT.s.shootAt = null; TUT.s.holdT = 0.45; }
     if (TUT.s.holdT > 0) { TUT.s.holdT -= STEP; c.bHeld = TUT.s.holdT > 0; }
     c.face = sgn(h.x - q.x) || q.face;

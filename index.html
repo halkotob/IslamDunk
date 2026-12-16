@@ -71,7 +71,7 @@ canvas{display:block;image-rendering:auto;outline:none;touch-action:none;-webkit
 // 2) Make passes, drives, dunks, and defensive contests communicate their intent and counterplay.
 // 3) Keep camera/impact presentation readable, accessible, and inexpensive on mobile.
 let REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const VERSION = '9.37.0';
+const VERSION = '9.39.1';
 /* =====================================================================
    ISLAM DUNK — 2v2 masjid-league arcade basketball
    Systems (in order): Config & Data · Utils · Audio · Input · Hoops/Net
@@ -15948,23 +15948,23 @@ const TUT = { on: false, i: 0, t: 0, s: {} };
 const tk = (kb, touch, pad) => Input.touchMode ? touch : (pad && Input.lastDev === 'pad') ? pad : kb;   // v8.7.0: pad wording when the pad was used last
 const TUT_STEPS = [
   { title: 'Move', text: () => tk('Move with W A S D (or the arrow keys).', 'Move with the stick on the left.', 'Move with the left stick or the D-pad.'),
-    setup() { tutPlace({ me: [380, 350] }); }, done: s => s.dist > 260 },
+    setup() { tutPlace({ me: [380, 350], park: true }); }, done: s => s.dist > 260 },
   { title: 'Sprint', text: () => tk('Hold Shift while you move to sprint. It uses stamina.', 'Push the stick past the dashed ring to sprint. It uses stamina.', 'Hold B (or RT) while you move to sprint. It uses stamina.'),
-    setup() { tutPlace({ me: [300, 350] }); }, done: s => s.sprint > 0.7 },
+    setup() { tutPlace({ me: [300, 350], park: true }); }, done: s => s.sprint > 0.7 },
   { title: 'Shoot', text: () => tk('Hold K to jump, let go at the top of your jump. A green flash means a perfect release.', 'Hold SHOOT to jump, let go at the top. A green flash means a perfect release.', 'Hold A to jump, let go at the top. A green flash means a perfect release.'),
-    setup() { tutPlace({ me: [1000, 300], ball: true }); }, done: s => s.shotDone },
+    setup() { tutPlace({ me: [1000, 300], ball: true, park: true }); }, done: s => s.shotDone },
   { title: 'Dunk', text: () => tk('Sprint at the rim with the ball and press K.', 'Sprint at the rim with the ball and press SHOOT.', 'Sprint at the rim with the ball (hold B) and press A.'),
-    setup() { tutPlace({ me: [830, 420], ball: true }); }, done: s => s.dunk },
+    setup() { tutPlace({ me: [830, 420], ball: true, park: true }); }, done: s => s.dunk },
   { title: 'Pass', text: () => tk('Tap J to pass to your partner. The pass type picks itself.', 'Tap PASS to throw it to your partner.', 'Tap X to pass to your partner. The pass type picks itself.'),
-    setup() { tutPlace({ me: [760, 300], mate: [1000, 520], ball: true }); }, done: s => s.passed },
+    setup() { tutPlace({ me: [940, 300], mate: [1080, 520], ball: true, park: true }); }, done: s => s.passed },
   { title: 'Dribble moves', text: () => tk('Press H while pushing a direction: crossover, spin or step-back. Double-tap H for your signature move.', 'Tap MOVE while pushing the stick: crossover, spin or step-back.', 'Flick the right stick a way: crossover, spin or step-back. Click the right stick for your signature move. (Y with the left stick works too.)'),
-    setup() { tutPlace({ me: [700, 350], opp: [790, 350], ball: true }); }, done: s => s.moved },
+    setup() { tutPlace({ me: [960, 350], opp: [1050, 350], ball: true, park: true }); }, done: s => s.moved },
   { title: 'Defend', text: () => tk('Hold H (or L) on defense: you guard your man, staying between him and the rim. Stay with him.', 'Hold DEFEND on defense: you guard your man, between him and the rim. Stay with him.', 'Hold Y on defense: you guard your man, staying between him and the rim. Stay with him.'),
-    setup() { tutPlace({ me: [980, 350], opp: [760, 330], oppBall: true }); }, done: s => s.guard > 2, drive: true },
+    setup() { tutPlace({ me: [340, 350], opp: [560, 330], oppBall: true, park: true }); }, done: s => s.guard > 2, drive: true },
   { title: 'Steal', text: () => tk('Get close to the ball and tap J to swipe at it. Reach across his body and it’s a foul.', 'Get close and tap STEAL to swipe at the ball.', 'Get close to the ball and tap X to swipe at it. Reach across his body and it’s a foul.'),
-    setup() { tutPlace({ me: [900, 350], opp: [860, 350], oppBall: true }); }, done: s => s.swiped },
+    setup() { tutPlace({ me: [360, 350], opp: [400, 350], oppBall: true, park: true }); }, done: s => s.swiped },
   { title: 'Block', text: () => tk('He’s going to shoot. Press K to jump and contest when he goes up.', 'He’s going to shoot. Press BLOCK to jump when he goes up.', 'He’s going to shoot. Press A to jump and contest when he goes up.'),
-    setup() { tutPlace({ me: [1010, 350], opp: [960, 350], oppBall: true }); TUT.s.shootAt = 1.4; }, done: s => s.contested },
+    setup() { tutPlace({ me: [310, 350], opp: [360, 350], oppBall: true, park: true }); TUT.s.shootAt = 1.4; }, done: s => s.contested },
   { title: 'You’re ready', text: () => 'That’s the whole game. Try a Quick Play match, and if you want it simpler, set Controls to Casual in Settings.', final: true }
 ];
 function tutMe() { return M.players.find(q => q.human === 0); }
@@ -15972,7 +15972,16 @@ function tutPlace(o) {
   const me = tutMe(), mate = me.mate, opp = me.opps[0], opp2 = me.opps[1];
   M.phase = 'live'; M.inb = null; M.check = null; M.bc = null; M.nextInbound = null; M.sideOut = null; M.ft = null; M.pendingEnd = false;
   for (const q of M.players) { q.v7 = {}; q.v8 = {}; q.buf = null; q.turbo = 100; q.winded = false; q.pick = null; }   // v8.6.3: each step starts with a live dribble
-  place(me, o.me[0], o.me[1]); place(mate, ...(o.mate || [260, 620])); place(opp, ...(o.opp || [240, 120])); if (opp2) place(opp2, 200, 640);
+  // v9.39.1: park: the others wait on the sidelines, level with the middle of the lesson (halfway between the ball and
+  // the basket it's about: the one you attack, or on defense the one you defend), off its path. The camera fits everyone,
+  // so players left at the far end dragged and widened the frame away from the lesson. Without park (the career story's
+  // lessons) the old spots at the left end.
+  const hp = o.oppBall ? attackHoop(1) : attackHoop(0), bx = o.oppBall && o.opp ? o.opp[0] : o.me[0], mid = clamp((bx + hp.x) / 2, 160, COURT.L - 160);
+  place(me, o.me[0], o.me[1]);
+  place(mate, ...(o.mate || (o.park ? [mid - 70, 610] : [260, 620])));
+  place(opp, ...(o.opp || (o.park ? [mid + 60, 110] : [240, 120])));
+  if (opp2) place(opp2, ...(o.park ? [mid + 30, 630] : [200, 640]));
+  if (o.park) M.camCut = true;                                          // everyone moved at once: cut to the lesson, don't pan across the court
   Object.assign(ball, { shot: null, pass: null, vx: 0, vy: 0, vz: 0, grabLock: 0 });
   if (o.ball) giveBall(me, 'inbound'); else if (o.oppBall) giveBall(opp, 'inbound'); else giveBall(mate, 'inbound');   // your partner holds it out of the way
   me.face = 1; opp.face = -1;
@@ -16018,7 +16027,8 @@ function tutCmd(q) {
   const me = tutMe();
   if (q === me.opps[0] && ball.owner === q) {
     const h = attackHoop(q.team);
-    if (st.drive) { const t = TUT.t % 6, tx = t < 3 ? 700 : 1000, tz = t < 3 ? 250 : 450, d = Math.hypot(tx - q.x, tz - q.z); if (d > 10) { c.mx = (tx - q.x) / d * 0.55; c.mz = (tz - q.z) / d * 0.55; } }
+    if (st.drive) { const t = TUT.t % 6, tx = t < 3 ? 280 : 580, tz = t < 3 ? 250 : 450,   // (v9.39.1: at the end you defend: at the rim first, then back out)
+      d = Math.hypot(tx - q.x, tz - q.z); if (d > 10) { c.mx = (tx - q.x) / d * 0.55; c.mz = (tz - q.z) / d * 0.55; } }
     if (TUT.s.shootAt && TUT.t > TUT.s.shootAt && q.state === 'free') { c.b = true; c.bHeld = true; TUT.s.shootAt = null; TUT.s.holdT = 0.45; }
     if (TUT.s.holdT > 0) { TUT.s.holdT -= STEP; c.bHeld = TUT.s.holdT > 0; }
     c.face = sgn(h.x - q.x) || q.face;
@@ -22203,6 +22213,7 @@ const SNAP_V = 2;              // newest snapshot format this client reads
 const P2P_STUN = P2P_ICE.iceServers.slice();
 const IceFetch = {
   state: 'idle', ms: 0, why: '', exp: 0, turn: 0, p: null, n: 0,
+  headers() { return undefined; },                         // extra request headers (src/online/pass.js: the online pass)
   url() {
     try { const q = new URLSearchParams(location.search).get('ice'); if (q) return q; } catch (e) {}
     return (typeof window !== 'undefined' && window.ISLAMDUNK_ICE_URL) || ONLINE_ICE_URL;
@@ -22237,7 +22248,7 @@ const IceFetch = {
     const fin = (st, why) => { this.state = st; this.why = why || ''; this.ms = Math.round(nowMs() - t0); this.p = null; if (st !== 'ok') { this.apply([]); try { console.info('[net] TURN credentials unavailable (' + this.why + '); using STUN only'); } catch (e) {} } };
     this.p = new Promise(res => {
       const timer = setTimeout(() => { if (this.state === 'pending') { fin('fail', 'timeout'); try { ctl && ctl.abort(); } catch (e) {} } res(); }, 2000);
-      Promise.resolve().then(() => fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctl ? ctl.signal : undefined }))
+      Promise.resolve().then(() => fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: this.headers(), signal: ctl ? ctl.signal : undefined }))
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(b => {
           if (this.state !== 'pending') return;
@@ -23161,7 +23172,7 @@ const SET_DESC = {
     text: () => tk('Drive in and press H toward the rim: a layup, released for you. K near the rim: a dunk or a floater.',
       'Drive in and tap MOVE (it says LAYUP): released for you. SHOOT near the rim: a dunk or a floater.',
       'Drive in and press Y toward the rim: a layup, released for you. A near the rim: a dunk or a floater.'),
-    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true }); },
+    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true, park: true }); },   // (v9.39.1: park: the others near the lesson, see tutPlace)
     done: s => s.layup
   });
   const _ts = tutStep;
@@ -30502,6 +30513,169 @@ RBN.modes.add('kotc');
   // after the session: the session is off on both phones, and out of the match
   const _stop = RBN.stop;
   RBN.stop = function () { const was = rbKotc(); const r = _stop.apply(this, arguments); if (was) { KOTC.on = false; M.kotc = false; delete M._kotc; } return r; };
+}
+// ================================================================ ONLINE PASSES (docs/plans/steam.md, S5, step 4)
+// Only people who own the game play online. A store build (Steam) gets a pass from the Worker (worker/ice/src/pass.js:
+// a Steam ticket checked with Steam, then signed by the Worker) and puts it in its lobby presence (ps). The host lets in
+// only a guest whose pass checks out with the public key below; the guest plays only a host whose pass checks out.
+// A guest turned away is listed in the host's presence (pn) so it can say why. TURN credentials go with the pass.
+//   * Who asks for passes: store builds (islamDunkNative.storeBuild), once ONLINE_PASS_KEY is set. Until then (and in
+//     the web and phone builds today) online works as before. Other stores plug in at the Worker (STORES) and get
+//     the same kind of pass; then their builds ask too.
+//   * Tests: window.ISLAMDUNK_PASS_KEY (a test key), ISLAMDUNK_PASS_NEED (1: ask), ISLAMDUNK_PASS_SOURCE (a function
+//     resolving { pass, exp } or { error }, in place of Steam).
+// A modified client can always lie to its own peer; this stops the ordinary case (the demo, a copied build, the old
+// web page) and is enough for a two-player game with no ranked play.
+const ONLINE_PASS_KEY = '';    // the Worker's public key (raw Ed25519, base64url): node worker/ice/scripts/pass-keys.mjs
+const Pass = {
+  state: 'idle', why: '', mine: null, p: null, seen: new Map(), wanted: null, sent: '',
+  key() { return (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_KEY) || ONLINE_PASS_KEY; },
+  native() { return typeof window !== 'undefined' && window.islamDunkNative || null; },
+  need() {
+    if (!this.key()) return false;
+    if (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_NEED != null) return !!window.ISLAMDUNK_PASS_NEED;
+    const n = this.native();
+    return !!(n && n.storeBuild);
+  },
+  have() { return !!(this.mine && this.mine.exp * 1000 > Date.now() + 60000); },
+  // ask the store (through the desktop app) for our pass; resolves when it's known
+  get() {
+    if (this.have()) { this.state = 'ok'; return Promise.resolve(true); }
+    if (this.p) return this.p;
+    this.state = 'pending'; this.why = '';
+    const n = this.native();
+    const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) || null;
+    this.p = Promise.resolve().then(() => src ? src() : { error: 'no-store' })
+      .then(r => r && typeof r.pass === 'string' && r.exp > 0 ? this.check(r.pass, true).then(ok => ok ? r : { error: 'bad-pass' }) : r || { error: 'none' })
+      .catch(() => ({ error: 'error' }))
+      .then(r => {
+        this.p = null;
+        if (r && r.pass) { this.mine = { pass: r.pass, exp: +r.exp }; this.state = 'ok'; return true; }
+        this.state = 'fail'; this.why = String((r && r.error) || 'error').slice(0, 40); return false;
+      });
+    return this.p;
+  },
+  // a pass's check: true / false, or null while it's being checked (it's asynchronous; the result is kept)
+  check(pass, wait) {
+    if (typeof pass !== 'string' || !pass || pass.length > 400) return wait ? Promise.resolve(false) : false;
+    const e = this.seen.get(pass);
+    if (e && e.done) return wait ? Promise.resolve(this.live(e)) : this.live(e);
+    if (!e) {
+      const rec = { done: false, ok: false, exp: 0 };
+      rec.p = passVerify(pass, this.key()).then(p => { rec.ok = !!p; rec.exp = p ? p.exp : 0; rec.done = true; });
+      if (this.seen.size > 64) this.seen.clear();
+      this.seen.set(pass, rec);
+      return wait ? rec.p.then(() => this.live(rec)) : null;
+    }
+    return wait ? e.p.then(() => this.live(e)) : null;
+  },
+  live(e) { return e.ok && e.exp * 1000 > Date.now(); },
+  okPres(p) { return !!p && this.check(p.ps) === true; },
+  pendingPres(p) { return !!p && typeof p.ps === 'string' && this.check(p.ps) === null; },
+  // the message for a status ('mypass' while we fetch ours, 'needpass' when the host turned us away, 'hostpass' when
+  // the host has no pass)
+  message(st) {
+    const store = 'Steam';
+    if (st === 'mypass') {
+      if (this.state === 'pending' || this.state === 'idle') return `Checking with ${store} that this copy of Islam Dunk is yours...`;
+      const w = this.why;
+      if (w === 'steam-off') return `Online play needs ${store}. Start Islam Dunk from ${store}, then try again.`;
+      if (w === 'not-owned') return `${store} says this account doesn't own Islam Dunk, so online play is off.`;
+      if (w === 'demo') return 'Online play is in the full game.';
+      return `Couldn't confirm your copy with ${store} (${w}). Check your connection, then press Enter to try again.`;
+    }
+    if (st === 'needpass') return 'This game is only for players who own Islam Dunk. Get the full game on Steam to play online together.';
+    if (st === 'hostpass') return 'That game can’t be joined from your copy: it isn’t the full game from an official store, so it has no online pass. Your friend needs the full game.';
+    return '';
+  }
+};
+// Ed25519 with WebCrypto (Chromium 137+, Safari 17+). Returns the payload or null.
+async function passVerify(pass, publicKey) {
+  try {
+    if (!publicKey || !(typeof crypto !== 'undefined' && crypto.subtle)) return null;
+    const un = s => { const t = String(s).replace(/-/g, '+').replace(/_/g, '/'), b = atob(t + '='.repeat((4 - t.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+    const [body, sig, extra] = pass.split('.');
+    if (!body || !sig || extra !== undefined) return null;
+    const key = await crypto.subtle.importKey('raw', un(publicKey), { name: 'Ed25519' }, false, ['verify']);
+    if (!await crypto.subtle.verify({ name: 'Ed25519' }, key, un(sig), new TextEncoder().encode(body))) return null;
+    const p = JSON.parse(new TextDecoder().decode(un(body)));
+    return p && p.v === 1 && typeof p.s === 'string' && +p.exp > 0 ? p : null;
+  } catch (e) { return null; }
+}
+
+{
+  // our pass (and that we ask for one) goes with our role into the lobby presence
+  const _sp = Net.setP;
+  Net.setP = function (patch) {
+    if (patch && patch.role && Pass.need()) { patch = Object.assign({}, patch, { ps: Pass.have() ? Pass.mine.pass : null, rq: 1 }); Pass.sent = patch.ps || ''; }
+    return _sp.call(this, patch);
+  };
+  // hosting and joining wait for our pass (the screen says so); a failure stays on that screen with the reason
+  const want = (what, args) => {
+    Pass.wanted = { what, args: Array.from(args) }; Net.status = 'mypass'; Net.code = what === 'join' ? String(args[0] || '') : ''; Net.waitT = 0;
+    Game.screen = 'netwait';
+    Pass.get().then(ok => { const w = Pass.wanted; if (!ok || !w || Game.screen !== 'netwait' || Net.status !== 'mypass') return; Pass.wanted = null; Lobby[w.what].apply(Lobby, w.args); });
+  };
+  for (const k of ['open', 'join']) {
+    const _f = Lobby[k];
+    Lobby[k] = function () { if (Pass.need() && !Pass.have()) return want(k, arguments); return _f.apply(this, arguments); };
+  }
+  // TURN credentials: the Worker hands them to a pass holder from any page (the desktop app's page is file://)
+  const _ih = IceFetch.headers;
+  IceFetch.headers = function () { return Pass.have() ? Object.assign({}, _ih.call(this), { 'X-Islamdunk-Pass': Pass.mine.pass }) : _ih.call(this); };
+  // host: a guest without a good pass is never handed a player (lobby or mid-game); it's told so (pn)
+  const _ht = Net.hostTick;
+  Net.hostTick = function (rdt) {
+    if (!Pass.need()) return _ht.apply(this, arguments);
+    const peers = this.peers, code = this.code, turned = [];
+    this.peers = function () {
+      return peers.call(this).filter(p => {
+        if (p.sameTab || !(p.presence && p.presence.role === 'guest' && p.presence.join === code)) return true;
+        if (Pass.okPres(p.presence)) return true;
+        if (!Pass.pendingPres(p.presence)) turned.push(p.peer);
+        return false;
+      });
+    };
+    try { _ht.apply(this, arguments); } finally { this.peers = peers; }
+    const pn = turned.slice(0, 4).sort().join(',');
+    if (pn !== (this._pn || '')) { this._pn = pn; this.setP({ pn: pn ? pn.split(',') : null }); }
+  };
+  // guest: leave a host that turned us away, or one without a good pass, saying why
+  const turnAway = st => { const code = Net.code; Lobby.restore && Lobby.restore(); Net.leave(); Net.code = code; Net.status = st; Net.waitT = 99; Game.screen = 'netwait'; Game.paused = false; };
+  const _nu = Net.update;
+  Net.update = function (rdt) {
+    _nu.apply(this, arguments);
+    if (this.role && Pass.have() && Pass.sent !== Pass.mine.pass && Pass.need()) { Pass.sent = Pass.mine.pass; this.setP({ ps: Pass.sent }); }   // a renewed pass
+    if (this.role !== 'guest') return;
+    const h = this.hostPeer(), hp = h && h.presence, me = this.myPeer();
+    if (!hp) return;
+    if (Array.isArray(hp.pn) && me && hp.pn.includes(me)) return turnAway('needpass');
+    if (Pass.need() && !Pass.okPres(hp) && !Pass.pendingPres(hp)) return turnAway('hostpass');
+  };
+  const _dw = drawNetWait;
+  drawNetWait = function (g) {
+    const st = Net.status;
+    if (st !== 'mypass' && st !== 'needpass' && st !== 'hostpass') return _dw(g);
+    dim(g, 0.72);
+    g.textAlign = 'center'; g.fillStyle = GOLD; g.font = `26px ${FONT}`;
+    g.fillText(st === 'mypass' ? 'Online' : 'Joining ' + Net.code, W / 2, 150);
+    g.fillStyle = IVORY; g.font = `17px ${BODY}`;
+    wrapText(g, Pass.message(st), W / 2, 210, 640, 26);
+  };
+  const _ou = onlineUpdate;
+  onlineUpdate = function (rdt) {
+    const st = Net.status;
+    if (Game.screen === 'netwait' && (st === 'mypass' || st === 'needpass' || st === 'hostpass')) {
+      if (menuHit('back')) { Pass.wanted = null; goTitle(); return; }
+      if (menuHit('ok')) {
+        if (st === 'mypass' && Pass.state === 'fail' && Pass.wanted) { const w = Pass.wanted; want(w.what, w.args); }
+        else if (st !== 'mypass') goTitle();
+      }
+      attractTick(rdt);
+      return;
+    }
+    return _ou.apply(this, arguments);
+  };
 }
 // ================================================= v9.32.0: THE SHOT CHART
 // A third tab on the final screen, Shots: each team's half court with every shot it took, where from, made (filled)

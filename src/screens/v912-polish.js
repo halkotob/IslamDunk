@@ -249,7 +249,7 @@ const SET_DESC = {
     text: () => tk('Drive in and press H toward the rim: a layup, released for you. K near the rim: a dunk or a floater.',
       'Drive in and tap MOVE (it says LAYUP): released for you. SHOOT near the rim: a dunk or a floater.',
       'Drive in and press Y toward the rim: a layup, released for you. A near the rim: a dunk or a floater.'),
-    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true }); },
+    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true, park: true }); },   // (v9.39.1: park: the others near the lesson, see tutPlace)
     done: s => s.layup
   });
   const _ts = tutStep;
