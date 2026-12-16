@@ -128,6 +128,7 @@
     "screens/sfx-moments-hooks.js",
     "screens/v9177-tap-targets.js",
     "screens/v9177-text-size.js",
+    "screens/v940-menu-fit.js",
     "sim/v9178-hold-tap.js",
     "sim/v919-stat-curves.js",
     "sim/v9191-ball-hands.js",

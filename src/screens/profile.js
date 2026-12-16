@@ -194,7 +194,7 @@ function drawProfile(g) {
   drawProfileCard(g, 30, 70);
   const R = profileRows(), list = R.map(r => ({ label: r.label, value: r.start || r.back ? null : r.get() }));
   g.save(); g.translate(240, 0);
-  drawMenuList(g, 'profile', list, Game.idx, 100, 42, i => { Game.idx = i; R[i].step(1); }, i => { Game.idx = i; }, true, 380);
+  drawMenuList(g, 'profile', list, Game.idx, 100, 42, i => { Game.idx = i; R[i].step(1); }, i => { Game.idx = i; }, true, 380, 342);   // (v9.40.0: ends above Coming up)
   g.restore();
   // what's next on the track
   const L = Profile.level(), next = REWARDS.filter(r => r.lv > L.n).slice(0, 4);

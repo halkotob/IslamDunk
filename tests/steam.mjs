@@ -29,7 +29,8 @@ export function steamTests({ newContext, open }) {
     await full.close();
     const ctx = await newContext(browser), p = await open(ctx, base + '/?nowelcome=1&demo=1', errs, 'demo');
     r.demo = await p.evaluate(() => DEMO);
-    r.locked = await p.evaluate(() => { const out = []; const walk = L => { for (const e of L) { if (e.locked) out.push(e.label); if (e.sub) walk(e.sub); } }; walk(TITLE_MENU()); return out; });
+    // (v9.40.0: the demo's "full game" mark is a badge on the row; the check reads it as before)
+    r.locked = await p.evaluate(() => { const out = []; const walk = L => { for (const e of L) { if (e.locked) out.push(e.label + ' · ' + e.badge); if (e.sub) walk(e.sub); } }; walk(TITLE_MENU()); return out; });
     // a locked item: the card, and Get the full game opens the store
     r.card = await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; };
       const find = (L, re) => { for (const e of L) { if (re.test(e.label)) return e; if (e.sub) { const x = find(e.sub, re); if (x) return x; } } return null; };

@@ -106,6 +106,7 @@ import { audioTests } from './audio.mjs';
 import { cpuStyleTests } from './cpu-style.mjs';
 import { animFixTests } from './anim-fix.mjs';
 import { tutorialCamTests } from './tutorial-cam.mjs';
+import { menuFitTests } from './menu-fit.mjs';
 import { storyTests } from './story.mjs';
 import { blockReachTests } from './block-reach.mjs';
 import { hubTests } from './hub-layout.mjs';
@@ -2043,6 +2044,7 @@ Object.assign(T, storyTests({ newContext, open }));   // v9.22 the career story 
 Object.assign(T, hubTests({ newContext, open }));   // v9.6.2 the career hub's layout (v9.22: the story hub; tests/hub-layout.mjs)
 Object.assign(T, animFixTests({ newContext, open }));   // v9.16.1 animation fixes and retirements (tests/anim-fix.mjs)
 Object.assign(T, tutorialCamTests({ newContext, open }));   // v9.39.1 the tutorial's camera stays on the lesson's basket (tests/tutorial-cam.mjs)
+Object.assign(T, menuFitTests());   // v9.40.0 menus fit every screen; rows big enough to see and hit (tests/menu-fit.mjs; menu-fit-all: every size, full tier)
 Object.assign(T, cpuStyleTests({ newContext, open }));   // v9.16 CPU moves and dunks by ratings (tests/cpu-style.mjs)
 Object.assign(T, audioTests({ newContext, open }));   // v9.13 sound variants, crowd tiers, the sound list, Studio coverage (tests/audio.mjs)
 Object.assign(T, steamTests({ newContext, open }));
@@ -2063,7 +2065,7 @@ Object.assign(T, LANDSCAPE_TESTS);   // v9.34.0 landscape only: the turn-sideway
 //   --workers N            parallel workers, each with its own browser (default: cores - 1, at least 2, at most 4)
 // SERIAL tests check frame rates or real-time networking, so they run alone after the parallel batch.
 const FULL = process.argv.includes('--full');
-const HEAVY = new Set([
+const HEAVY = new Set(['menu-fit-all', 
   // the brief's list
   'online-lag', 'online-loop', 'online-server', 'defense', 'cpu-variety', 'tomahawk',
   'first-three', 'ladder',   // v9.19.2: a few hundred bot games each

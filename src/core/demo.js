@@ -2,7 +2,7 @@
 // The free demo is the desktop app built as the demo edition (scripts/build-steam.mjs; electron/main.cjs tells the
 // page: islamDunkNative.edition). ?demo=1 turns it on in a browser, for tests and the Studio.
 // In the demo: the tutorial, Quick Play 1 player against the CPU with 4 teams, career Chapter 0, Lightning. The rest
-// stays in the menus marked "· full game": choosing it opens a card with Get the full game (the store page: the Steam
+// stays in the menus marked "full game": choosing it opens a card with Get the full game (the store page: the Steam
 // overlay when Steam is on, else the browser). Reaching Chapter 1 of the career ends the demo's story with the same
 // card. No online play, no local multiplayer. The demo and the full game share one save folder, so the full game
 // starts with everything the demo earned. (The demo carries the whole game's code: a menu lock, not a cut-down build.)
@@ -39,7 +39,7 @@ if (DEMO) {
     const _tm = TITLE_MENU;
     const lock = list => list.map(e => {
       const label = e.label.replace(/\s+\(LV.*\)$/, '');
-      if (DEMO_LOCK.test(label)) return { label: e.label + ' · full game', act: () => demoWall(label.replace(/\s*\(beta\)$/, '')), locked: true };
+      if (DEMO_LOCK.test(label)) return { label: e.label, badge: 'full game', act: () => demoWall(label.replace(/\s*\(beta\)$/, '')), locked: true };   // (v9.40.0: a badge, not part of the label)
       return e.sub ? Object.assign({}, e, { sub: lock(e.sub) }) : e;
     });
     TITLE_MENU = function () { return lock(_tm.apply(this, arguments)); };
