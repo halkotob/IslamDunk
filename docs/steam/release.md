@@ -38,7 +38,7 @@ Valve's waits decide the dates, so start the long ones first.
 
 - [ ] Art: the capsules and library images (look A or B, `npm run steam:art`): only the art and the logo, no quotes,
       awards or taglines. 5 or more screenshots at 1920×1080 (`npm run steam:shots`, then pick), mostly gameplay, no
-      concept art. A trailer if ready (optional for review, strongly recommended).
+      concept art. A trailer (`npm run steam:trailer`; optional for review, strongly recommended).
 - [ ] Text: name, short description, About This Game, the Early Access answers, tags, languages, system
       requirements (`docs/steam/store/store-page.md`).
 - [ ] Features ticked only for what works in the build (Valve checks them): the list in `store-page.md`.

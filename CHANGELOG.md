@@ -1,5 +1,15 @@
 # Changelog
 
+## 9.42.0: text entry with a controller, and a store trailer
+- **Import with a controller** (Steam Deck, follow-up ST12): Paste on Import a code (Teams & Players) and Import a
+  career now reads the clipboard through the desktop app, so pressing A works with a code copied anywhere (Steam chat,
+  a message, a browser). With Steam running, Import a code also offers Steam's own keyboard. The screen tells a
+  controller player how: copy the code first, then press Paste.
+- **A store trailer** (step 6): `npm run steam:trailer` makes a 39-second 1080p trailer from the game itself: five
+  highlight plays from CPU games in five venues, drawn by the replay camera with a short slow motion at each slam, a
+  Hikmah challenge and its power-up, the story's musalla and the masjid, title cards and an end card. No sound yet
+  (Steam plays store trailers muted at first).
+
 ## 9.41.0: safer desktop saves, a security policy, Electron 45, the store kit's text
 - **Desktop saves** (follow-up ST8): a save written by a newer version of the game (say, Steam Cloud from a computer
   that updated first) is no longer overwritten by an older copy. That copy says so, and plays on without saving

@@ -128,5 +128,5 @@ English (interface, full audio: none; the game has no voice-over, only sound eff
 
 The capsules and library art (after the owner picks look A or B; only the art and the logo on capsules: no quotes,
 awards or taglines), the screenshots (`npm run steam:shots`: mostly gameplay, no concept art; pick 5 or more), and a
-trailer. Before the shots are final, a career further along (a built-up masjid, higher stats) makes the career shots
+trailer (`npm run steam:trailer`: a first, silent cut). Before the shots are final, a career further along (a built-up masjid, higher stats) makes the career shots
 stronger.

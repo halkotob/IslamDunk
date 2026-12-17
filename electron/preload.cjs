@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('islamDunkNative', {
   platform: 'electron',
   edition: ipcRenderer.sendSync('app:edition'),                // 'full' or 'demo'
   storeBuild: ipcRenderer.sendSync('app:storeBuild'),          // the store this build is for ('steam'), or ''
+  clipboardText: () => ipcRenderer.invoke('clip:read'),         // the clipboard's text, when the player presses Paste
   store: () => ipcRenderer.send('app:store'),                  // the full game's store page (the demo's Get the full game)
   storage: {
     load: () => ipcRenderer.sendSync('store:load'),          // { key: value } from the save file, or null on first run
@@ -20,5 +21,6 @@ contextBridge.exposeInMainWorld('islamDunkNative', {
     info: () => ipcRenderer.sendSync('steam:info'),
     unlock: names => ipcRenderer.send('steam:unlock', [].concat(names).map(String)),
     pass: () => ipcRenderer.invoke('steam:pass'),             // the online pass: { pass, exp } or { error }
+    text: (description, max) => ipcRenderer.invoke('steam:text', String(description || ''), +max || 0),   // Steam's gamepad keyboard: the text, or null
   },
 });

@@ -9,6 +9,9 @@
 //               the pad's prompts), the full game and the demo: no text under 11 CSS px (Valve asks 9 at least, 12
 //               recommended; the game's smallest is 11 logical px, 14.7 on the Deck), nothing past an edge, no errors
 //               (Deck Verified, docs/plans/steam.md step 5)
+//   deck-text   Import a code with Steam's keyboard (ISLAMDUNK_STEAM_TEXT stands in for it): two buttons, right moves to
+//               Steam keyboard, OK imports what it gives; cancelling changes nothing; without Steam, one Paste button as
+//               before. (Paste through the desktop app's clipboard: tests/steam-desktop.mjs.)
 import { STORY_HELPERS } from './story-setup.js';
 import { auditPhone, MIN_CSS_PX } from './phone-audit.mjs';
 export function steamTests({ newContext, open }) {
@@ -66,6 +69,28 @@ export function steamTests({ newContext, open }) {
     for (const [k, r] of Object.entries(runs)) { for (const e of r.errs) (k === 'demo' && /setup failed/.test(e) ? unreachable : errs).push(k + ': ' + e); for (const s of r.out) for (const f of s.found) bad.push(`${k} ${s.name}: ${f.kind}${f.text ? ' "' + String(f.text).slice(0, 50) + '"' : ''}`); }
     return { ok: runs.full.out.length >= 80 && runs.demo.out.length >= 80 && !bad.length && !errs.length,
       detail: [`${runs.full.out.length} screens (full game) and ${runs.demo.out.length} (demo) at 1280x800 by controller, text at least ${MIN_CSS_PX} CSS px`, ...bad.slice(0, 30), ...errs.slice(0, 10), ...(unreachable.length ? ['not reachable in the demo: ' + unreachable.join('; ')] : [])] };
+  };
+  T['deck-text'] = async ({ browser, base }) => {
+    const errs = [], r = {};
+    const ctx = await newContext(browser), p = await open(ctx, base + '/?nowelcome=1', errs, 'deck-text');
+    const code = await p.evaluate(() => csShareCode('team', { name: 'Masjid Al-Deck', short: 'DECK', c1: TEAMS[0].c1, c2: TEAMS[0].c2, crest: TEAMS[0].crest, roster: [{ k: 'team', t: 0, i: 0 }, { k: 'team', t: 0, i: 1 }] }));
+    r.plain = await p.evaluate(() => { goTitle(); openCS(0); openCSImport(); return { kb: !!DeckText.steamKb() }; });
+    await p.evaluate(c => { window.__asked = []; window.ISLAMDUNK_STEAM_TEXT = (d, m) => { window.__asked.push([d, m]); return Promise.resolve(window.__give); }; window.__give = null; }, code);
+    await p.evaluate(() => { goTitle(); openCS(0); openCSImport(); Input.lastDev = 'pad'; });
+    await p.waitForTimeout(200);
+    r.drawn = await p.evaluate(() => { const L = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t) { L.push(String(t)); return f.apply(this, arguments); };
+      render(document.getElementById('game').getContext('2d')); CanvasRenderingContext2D.prototype.fillText = f; return ['Paste', 'Steam keyboard'].every(t => L.includes(t)) && L.some(t => /Copy the code first/.test(t)); });
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150);
+    r.idx = await p.evaluate(() => CSUI.impIdx);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(300);   // cancelled: null
+    r.cancel = await p.evaluate(() => ({ asked: window.__asked.length, msg: CSUI.imp.msg, teams: csLoad().teams.length }));
+    await p.evaluate(c => { window.__give = c; }, code);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+    r.typed = await p.evaluate(() => ({ asked: window.__asked.length, max: window.__asked[0] && window.__asked[0][1], err: CSUI.imp.err, msg: CSUI.imp.msg, teams: csLoad().teams.map(t => t.name) }));
+    await ctx.close();
+    const ok = r.plain.kb === false && r.drawn && r.idx === 1 && r.cancel.asked === 1 && !r.cancel.msg && r.cancel.teams === 0
+      && r.typed.asked === 2 && r.typed.max >= 1000 && r.typed.err === false && r.typed.teams.includes('Masjid Al-Deck') && !errs.length;
+    return { ok, detail: [JSON.stringify(r), ...errs] };
   };
   return T;
 }

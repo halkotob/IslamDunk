@@ -81,9 +81,20 @@ async function steamPass(fetchImpl = fetch, now = Date.now()) {
   })();
   try { return await Steam.passing; } finally { Steam.passing = null; }
 }
+// Steam's own text entry (follow-up ST12): on a Steam Deck in Game Mode, or Big Picture, a controller can't reach a
+// keyboard or the clipboard, so Import a code can also ask Steam for its gamepad keyboard.
+// Resolves the text, or null when cancelled or when Steam can't show it (Steam off, desktop mode without Big Picture).
+let typing = null;
+async function steamTextInput(description, max) {
+  if (!Steam.on || typing) return null;
+  const d = String(description || '').slice(0, 120), n = Math.max(1, Math.min(8192, max | 0 || 1024));
+  try { typing = Steam.client.utils.showGamepadTextInput(0, 0, d, n, ''); const t = await typing; return typeof t === 'string' ? t.slice(0, n) : null; }
+  catch (e) { return null; } finally { typing = null; }
+}
 function steamIpc(ipcMain) {
+  ipcMain.handle('steam:text', (e, description, max) => steamTextInput(description, max));
   ipcMain.on('steam:info', e => { e.returnValue = steamInfo(); });
   ipcMain.handle('steam:pass', () => steamPass());
   ipcMain.on('steam:unlock', (e, list) => { for (const a of [].concat(list || []).slice(0, 200)) steamUnlock(a); });
 }
-module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc, steamStore, steamPass };
+module.exports = { Steam, steamStart, steamUnlock, steamInfo, steamIpc, steamStore, steamPass, steamTextInput };

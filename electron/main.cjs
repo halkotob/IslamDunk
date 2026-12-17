@@ -8,7 +8,7 @@
 //   system browser, no in-app navigation away from the game.
 // - Steam (electron/steam.cjs): achievements and the overlay when started with a Steam App ID and Steam running;
 //   off otherwise. Cloud saves: Steam Auto-Cloud on the save folder (steam/README.md).
-const { app, BrowserWindow, Menu, ipcMain, shell, screen, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, screen, dialog, clipboard } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { steamStart, steamIpc, steamInfo, steamStore } = require('./steam.cjs');
@@ -50,6 +50,9 @@ steamIpc(ipcMain);
 ipcMain.on('app:edition', e => { e.returnValue = EDITION; });
 ipcMain.on('app:storeBuild', e => { e.returnValue = STEAM_BUILD ? 'steam' : ''; });   // the game asks for online passes in store builds (src/online/pass.js)
 ipcMain.on('app:store', () => steamStore(shell));
+// the clipboard's text for the import screens' Paste (the page's own clipboard API wants a key press or permission;
+// a controller press is neither). Read only when the player presses Paste.
+ipcMain.handle('clip:read', async () => { try { return String((await clipboard.readText()) || '').slice(0, 2000000); } catch (e) { return ''; } });   // (Electron 45: readText may give a promise)
 
 // ------------------------------------------------------------------ save file store
 const Store = {
