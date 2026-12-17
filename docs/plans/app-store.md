@@ -209,6 +209,16 @@ match, seeded CPU games, controls, mini games, and two players with online passe
 page closed (crashed) while the test turned the phone upright in the middle of a match. The iPhone app is locked to
 landscape, but an iPad window can be resized taller than wide, so this needs finding before release: reproduce in
 WebKit, then on an iPad Simulator.
+The re-run of the same commit passed 19 of 19, `landscape` included: the crash is intermittent, so it stays on
+the list (it will show again in the weekly runs) rather than being written off.
+
+First Xcode build (the same run, 17 Dec; the first attempt was cancelled by GitHub for lack of macOS arm64 runners,
+the re-run took 13 minutes): **Xcode 26.6, the iOS 26.5 SDK, both builds succeeded** (Release for devices, unsigned,
+version 9.40.0; Debug for the Simulator), the privacy manifest and the page are in the app, and the app was still
+running 25 s after starting on an iPhone Air and an iPad mini (A17 Pro) Simulator. One warning, now fixed: "All
+interface orientations must be supported unless the app requires full screen". App Store Connect refuses such an iPad
+upload, and `UIRequiresFullScreen` is deprecated from iPadOS 26 (TN3192), so the iPad takes all four orientations; held
+upright it shows the game's own "turn sideways" card, as in a browser. The iPhone stays landscape only.
 
 ### 9. The store kit
 
