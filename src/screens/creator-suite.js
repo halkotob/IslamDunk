@@ -416,7 +416,7 @@ function drawCSImport(g) {
 // ---- screens and title entry
 {
   const SCR = { cslist: [() => csListUpdate(), g => drawCSList(g)], csedit: [() => csEditUpdate(), g => drawCSEdit(g)], csshare: [() => { if (menuHit('back')) BACK.csshare(); else if (menuHit('ok')) csCopy(CSUI.share); }, drawCSShare],
-    csimport: [() => { if (menuHit('back')) Game.screen = 'cslist'; else if (menuHit('ok')) csPasteButton(); }, drawCSImport] };
+    csimport: [() => { if (menuHit('back')) Game.screen = 'cslist'; else if (menuHit('ok')) csPasteButton(); }, g => drawCSImport(g)] };   // (9.42.0: looked up when drawn, so a later file can extend it: src/core/deck-text.js)
   const _gu = gameUpdate;
   gameUpdate = function (rdt) { const sc = Game.screen, was = SCR[sc]; _gu.apply(this, arguments); if (was && Game.screen === sc) { SCR[sc][0](); attractTick(rdt); } };
   const _r = render;

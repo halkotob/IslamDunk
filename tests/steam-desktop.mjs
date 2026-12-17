@@ -33,7 +33,7 @@ async function run(appId, o = {}) {
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen !== undefined, null, { timeout: 30000 });
   const title = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle());
-  if (o.page) { const v = o.drive ? await o.drive(p) : await p.evaluate(o.page); await new Promise(res => setTimeout(res, 800)); await app.close(); if (!o.userData) fs.rmSync(userData, { recursive: true, force: true }); return { title, v, errs }; }
+  if (o.page) { const v = o.drive ? await o.drive(p, app) : await p.evaluate(o.page); await new Promise(res => setTimeout(res, 800)); await app.close(); if (!o.userData) fs.rmSync(userData, { recursive: true, force: true }); return { title, v, errs }; }
   const r = await p.evaluate(() => {
     const info = window.islamDunkNative && window.islamDunkNative.steam ? window.islamDunkNative.steam.info() : null;
     newMatch(TEAMS[0], TEAMS[1], { humans: [], fmt: { format: 'quarters', len: 30 } }); for (let n = 0; n < 600; n++) updateMatch(STEP);
@@ -61,6 +61,28 @@ check('no App ID: Steam off, the game runs', a.info && !a.info.on && a.info.erro
     return { meta, injected: window.__injected === 1, fetched, game: typeof Game !== 'undefined' };   // (eval can't be checked from here: the test's own evaluate runs outside the page's policy)
   } });
   check('security policy: the game runs; injected scripts and other hosts are refused', r.v.meta && !r.v.injected && r.v.fetched === 'blocked' && r.v.game, JSON.stringify(r.v));
+}
+// text entry with a controller (ST12): Paste reads the clipboard through the app, so a code copied anywhere imports
+// with the pad's A, no Ctrl+V; and the career's Paste code the same way
+{
+  const r = await run(null, { page: true, drive: async (p, app) => {
+    const code = await p.evaluate(() => csShareCode('team', { name: 'Masjid Al-Clip', short: 'CLIP', c1: TEAMS[0].c1, c2: TEAMS[0].c2, crest: TEAMS[0].crest, roster: [{ k: 'team', t: 0, i: 0 }, { k: 'team', t: 0, i: 1 }] }));
+    await app.evaluate(({ clipboard }, c) => clipboard.writeText(c), code);
+    await p.evaluate(() => { goTitle(); openCS(0); openCSImport(); csPasteButton(); });
+    await p.waitForFunction(() => CSUI.imp && CSUI.imp.msg, null, { timeout: 5000 }).catch(() => {});
+    const team = await p.evaluate(() => ({ msg: CSUI.imp.msg, teams: csLoad().teams.map(t => t.name) }));
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await p.evaluate(() => { CSUI.imp = { msg: '' }; csPasteButton(); });
+    await p.waitForFunction(() => CSUI.imp && CSUI.imp.msg, null, { timeout: 5000 }).catch(() => {});
+    const empty = await p.evaluate(() => CSUI.imp.msg);
+    const exp = await p.evaluate(() => ssExportText());
+    await app.evaluate(({ clipboard }, c) => clipboard.writeText(c), exp);
+    await p.evaluate(() => { openSaveImport(() => goTitle()); ssPaste(); });
+    await p.waitForFunction(() => SaveIO.pending || SaveIO.msg, null, { timeout: 5000 }).catch(() => {});
+    const career = await p.evaluate(() => ({ pending: !!SaveIO.pending, msg: SaveIO.msg }));
+    return { team, empty, career };
+  } });
+  check('controller text entry: Paste reads the clipboard through the app (a team code, an empty clipboard, a career code)', r.v.team.teams.includes('Masjid Al-Clip') && /empty/.test(r.v.empty) && r.v.career.pending && !r.errs.length, JSON.stringify(r.v));
 }
 // the save file (ST8): a save from a newer version is never overwritten, and a session whose writes failed keeps its
 // progress at the next start (the page's copy is newer than the file's)
