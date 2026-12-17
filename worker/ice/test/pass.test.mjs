@@ -79,4 +79,17 @@ assert.equal((await ice('https://halkotob.github.io', b.pass, strict)).status, 2
 r = await ice('null', null, env, 'OPTIONS', { 'Access-Control-Request-Headers': 'x-islamdunk-pass' });
 assert.equal(r.status, 204); assert.match(r.headers.get('Access-Control-Allow-Headers'), /X-Islamdunk-Pass/i);
 assert.equal((await ice('https://evil.example', null, env, 'OPTIONS')).status, 403, 'a plain preflight from elsewhere');
+// review fixes: a streamed body with no Content-Length is capped; a malformed key is "not configured", never a crash;
+// the reply carries the Worker's clock; a pass is good for 5 minutes past its expiry (clocks disagree)
+{
+  const big = new ReadableStream({ start(c) { for (let i = 0; i < 100; i++) c.enqueue(new Uint8Array(1024).fill(32)); c.close(); } });
+  const r1 = await W.fetch(new Request('https://w.example/pass', { method: 'POST', body: big, duplex: 'half', headers: { 'CF-Connecting-IP': '192.0.2.250' } }), env);
+  assert.equal(r1.status, 413, 'a streamed 100 KB body');
+  const badKey = Object.assign({}, env, { PASS_PRIVATE_KEY: 'bm90IGEga2V5' });
+  assert.equal((await post({ store: 'steam', ticket: 'aa'.repeat(60) }, badKey)).status, 503, 'a malformed key');
+  assert.equal((await ice('https://halkotob.github.io', b.pass, badKey)).status, 200, 'TURN still works with a malformed key');
+  assert.ok(Math.abs(b.now - Date.now() / 1000) < 5, 'the reply has the clock');
+  const justOld = await makePass(env, 'steam', OWNER, Date.now() - 14400e3 - 60e3);
+  assert.ok(await checkPass(justOld.pass, PUB), 'a minute past expiry still checks');
+}
 console.log('pass ok (' + calls.filter(c => c.includes('Steam')).length + ' Steam calls)');

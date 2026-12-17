@@ -25,7 +25,7 @@ export function passTests({ newContext }) {
       const p = await ctx.newPage();
       p.on('pageerror', e => errs.push(`${tag}: ${e.message}`));
       const init = `window.ISLAMDUNK_PASS_KEY = ${JSON.stringify(kind.key == null ? KEY : kind.key)};` + (kind.need ? 'window.ISLAMDUNK_PASS_NEED = 1;' : '') +
-        (kind.src ? `window.ISLAMDUNK_PASS_SOURCE = () => new Promise(res => setTimeout(() => res(${JSON.stringify(kind.src)}), 150));` : '');
+        (kind.src ? `window.__srcCalls = 0; window.ISLAMDUNK_PASS_SOURCE = () => new Promise(res => { window.__srcCalls++; setTimeout(() => res(${JSON.stringify(kind.src)}), 150); });` : '') + (kind.init || '');
       await p.addInitScript(init);
       await p.goto(`${base}/?net=loop&lat=10&room=pass${r}&nowelcome=1&ice=https://ice.test/ok`);
       await p.waitForFunction(() => typeof Net !== 'undefined' && Net.avail === 'yes', null, { timeout: 15000 });
@@ -61,8 +61,26 @@ export function passTests({ newContext }) {
     s = await state(P);
     const pres = await P.H.evaluate(() => { const me = Net.peers().find(p => p.sameTab); return { ps: !!(me && me.presence.ps), rq: me && me.presence.rq }; });
     check('and play a game', s.guest.screen === 'netplay' && s.host.screen === 'play' && pres.ps && pres.rq === 1, Object.assign({}, s, pres));
+    // a pass running out mid-game (both clocks jump 5 hours): nobody is dropped; a renewal then gives a new pass
+    await Promise.all([P.H, P.G].map(t => t.evaluate(() => { Pass.skew += 5 * 3600e3; })));
+    await sleep(2500);
+    s = await state(P);
+    check('passes running out mid-game drop nobody', s.guest.screen === 'netplay' && s.host.guest, s);
+    const ren = await P.G.evaluate(async () => { Pass.skew = 0; const old = Pass.mine.pass; Pass.mine.exp = Date.now() / 1000 + 20 * 60; Pass.tried = 0; const n0 = window.__srcCalls;
+      await new Promise(r => setTimeout(r, 1500)); const me = Net.peers().find(p => p.sameTab); return { asked: window.__srcCalls - n0, have: Pass.have(), published: me.presence.ps === Pass.mine.pass }; });
+    check('a pass near its end is renewed and published', ren.asked === 1 && ren.have && ren.published, ren);
     check('the pass goes to the TURN Worker', P.seen.length >= 1 && P.seen.every(h => h.split('.').length === 2), P.seen.map(h => h.slice(0, 12)));
     await P.ctx.close();
+
+    // 1b. a guest whose clock is 5 hours fast: the Worker's clock (now in the reply) puts it right
+    {
+      const src = Object.assign({}, await good(7), { now: Math.floor(Date.now() / 1000) });
+      P = await pair(await STEAM(8), { need: 1, src, init: 'Date.now = (n => () => n() + 5 * 3600e3)(Date.now.bind(Date));' });
+      await P.G.waitForFunction(() => Lobby.isIn(), null, { timeout: 15000 }).catch(() => {});
+      s = await state(P);
+      check('a guest with a clock 5 hours fast still plays', s.guest.in && s.host.guest && s.guest.pass === 'ok', s);
+      await P.ctx.close();
+    }
 
     // 2. a store build hosts; the web page (no pass) is turned away, saying why
     P = await pair(await STEAM(3), WEB);

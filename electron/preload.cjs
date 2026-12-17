@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('islamDunkNative', {
     remove: k => ipcRenderer.send('store:remove', String(k)),
     replace: items => ipcRenderer.send('store:replace', items),
     path: () => ipcRenderer.sendSync('store:path'),
+    state: () => ipcRenderer.sendSync('store:state'),         // { locked (a newer version's save), newer, failed }
   },
   // Steam (electron/steam.cjs): { on, appId, deck, error }; unlock takes Steam achievement API names
   steam: {

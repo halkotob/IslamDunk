@@ -50,13 +50,13 @@ function steamUnlock(api) {
 }
 function steamInfo() { return { on: Steam.on, appId: Steam.appId, deck: Steam.deck || process.env.SteamDeck === '1', error: Steam.on ? '' : Steam.error }; }   // (deck: Steam sets SteamDeck=1 there)
 // An online pass (docs/plans/steam.md, S5; worker/ice/src/pass.js): a Steam Web API ticket, traded at the Worker for a
-// pass the other player's game can check. Kept until 15 minutes before it expires. The full game only (the demo has
+// pass the other player's game can check. Kept until an hour before it expires. The full game only (the demo has
 // no online play, and the Worker checks ownership of the full game anyway). Resolves { pass, exp } or { error }.
 // The URL: ISLAMDUNK_PASS_URL (tests), else passUrl in electron/steam-config.json.
 const PASS_IDENTITY = 'islamdunk';                         // must match IDENTITY in worker/ice/src/pass.js
 function passUrl() { const u = process.env.ISLAMDUNK_PASS_URL || config().passUrl; return typeof u === 'string' && /^https:\/\/[^\s]+\/pass$/.test(u) ? u : null; }
 async function steamPass(fetchImpl = fetch, now = Date.now()) {
-  if (Steam.pass && Steam.pass.exp * 1000 - now > 15 * 60000) return Steam.pass;
+  if (Steam.pass && Steam.pass.exp * 1000 - now > 60 * 60000) return Object.assign({}, Steam.pass, { now: Math.floor(now / 1000) + Steam.passSkew });   // (the game renews 45 minutes before; this must hand it a new one by then)
   if (Steam.edition === 'demo') return { error: 'demo' };
   if (!Steam.on) return { error: 'steam-off' };
   const url = passUrl();
@@ -74,7 +74,8 @@ async function steamPass(fetchImpl = fetch, now = Date.now()) {
       const b = await r.json().catch(() => null);
       if (!r.ok || !b || typeof b.pass !== 'string' || !(b.exp > 0)) return { error: r.status === 403 ? 'not-owned' : r.status === 401 ? 'ticket' : 'server ' + r.status };
       Steam.pass = { pass: b.pass.slice(0, 400), exp: +b.exp };
-      return Steam.pass;
+      Steam.passSkew = +b.now > 0 ? Math.round(+b.now - Date.now() / 1000) : 0;   // the Worker's clock, for the game
+      return Object.assign({}, Steam.pass, { now: Math.floor(Date.now() / 1000) + Steam.passSkew });
     } catch (e) { return { error: e && e.name === 'AbortError' ? 'timeout' : 'network' }; }
     finally { try { ticket.cancel(); } catch (e) {} }
   })();

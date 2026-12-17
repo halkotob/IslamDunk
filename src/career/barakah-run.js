@@ -163,9 +163,9 @@ function replayabilityScreen(g) {
   g.fillText(screen==='runchoice'?'CHOOSE YOUR NEXT EDGE':screen==='runend'?'ALHAMDULILLAH · RUN COMPLETE':screen==='shareclip'?'SHARE A HIGHLIGHT':screen==='runbadges'?'YOUR PLAYER-CARD BADGE':'BARAKAH RUN',W/2,65);
   if(screen==='runhome') {
     g.fillStyle=IVORY;g.font='16px '+BODY;g.fillText('One 45-second quarter per game. One loss ends the run. Upgrades last this run only.',W/2,112);
-    g.fillStyle='#9fb3c8';g.font='14px '+BODY;g.fillText('No entry cost, no paid rewards, no penalty for taking a break.',W/2,140);
-    g.font='12px '+BODY;g.fillText('Pause any time. Runs last for this session; personal bests stay saved.',W/2,160);
-    g.fillText('Best: '+replayabilityProgress.run.best+' wins solo · '+((Progress.load().barakahDuo||{}).best||0)+' as a duo · Team: '+TEAMS[Run.team].name,W/2,184);
+    g.fillStyle='#9fb3c8';g.font='14px '+BODY;g.fillText('No entry cost, no paid rewards, no penalty for taking a break.',W/2,152);
+    g.font='12px '+BODY;g.fillText('Pause any time. Runs last for this session; personal bests stay saved.',W/2,170);
+    g.fillText('Best: '+replayabilityProgress.run.best+' wins solo · '+((Progress.load().barakahDuo||{}).best||0)+' as a duo · Team: '+TEAMS[Run.team].name,W/2,190);
     uiButton(g,W/2-215,207,80,32,'‹',()=>{Run.team=(Run.team+TEAMS.length-1)%TEAMS.length;},false);
     uiButton(g,W/2+135,207,80,32,'›',()=>{Run.team=(Run.team+1)%TEAMS.length;},false);
     drawCrest(g,W/2,226,22,TEAMS[Run.team]);   // v8.6.2: clear of the Begin run pill

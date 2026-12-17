@@ -1,5 +1,25 @@
 # Changelog
 
+## 9.41.0: safer desktop saves, a security policy, Electron 45, the store kit's text
+- **Desktop saves** (follow-up ST8): a save written by a newer version of the game (say, Steam Cloud from a computer
+  that updated first) is no longer overwritten by an older copy. That copy says so, and plays on without saving
+  until it's updated. If writing the save fails (a full disk), the game tries again, says so if it keeps failing,
+  and the next start keeps the session's progress. It does that only when the file still holds this computer's last
+  save, so a save from Steam Cloud, a restored backup or a demo session is never overwritten, whatever the clocks say.
+- **Security** (ST9): the desktop app now has a Content-Security-Policy. The page runs only its own scripts and the
+  Firebase SDK, talks only to Firebase and the relay, and loads no frames. Electron goes from 38 to 45.7, the
+  current release line (38 no longer gets security fixes).
+- **Online passes** (review fixes): a pass is renewed well before it runs out, a friend already in the game isn't
+  dropped when theirs does, and a computer whose clock is hours off still plays (the relay's clock is used). The
+  relay caps the size of a request, survives a malformed key, and rate-limits before checking a pass.
+- **Barakah Run:** with a keyboard or pad, the "Solo runs" line no longer touches the lines above and below it.
+- **Steam store kit** (step 6, the parts that don't wait on the art): the store page text, Early Access answers,
+  tags, features and system requirements (`docs/steam/store/store-page.md`). Also `npm run steam:shots`, which
+  takes 1920×1080 screenshots of the real game: a dunk, a Hikmah challenge, the story, the online lobby and more.
+- **Fixes for 9.40.0's red CI:** in the career hub on a phone, the ▲ ▼ that page a long list now stay inside the menu's
+  panel (the list narrows a little when it scrolls); the Review Studio's registry lists the demo's new "full game"
+  badge and the online-pass messages.
+- **Release checklist** (step 8): `docs/steam/release.md`, from accounts to the Release button, with Valve's waits.
 ## 9.40.0: menus fit every screen, and every row is easy to hit
 Playtesters said the menus were bulky, hard to press, and sometimes ran off the screen.
 
