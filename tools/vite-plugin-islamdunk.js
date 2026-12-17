@@ -9,6 +9,8 @@
 //
 //   build (web):       dist/web/index.html, one file, script inlined, plus assets/ (icons, manifest)
 //   build (electron):  same page + the Electron save bridge inlined before the game script
+//   build (ios):       dist/ios/, the page for the iPhone app (Capacitor): the game script shipped as text and started
+//                      by the iOS bridge (ios/web-bridge.js) once the save file is read (docs/plans/app-store.md)
 //   serve (dev):       the page loads /@islamdunk/game.js, the same concatenation with a source map
 //                      back to each src/ file; any change under src/ or web/ reloads the page.
 import fs from 'node:fs';
@@ -29,9 +31,16 @@ export function gameScript(root) {
   return readManifest(root).map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('');
 }
 
-export function pageHtml(root, { electron = false } = {}) {
+export function pageHtml(root, { electron = false, ios = false } = {}) {
   const shell = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   if (!shell.includes(PLACEHOLDER)) throw new Error('web/index.html is missing ' + PLACEHOLDER);
+  if (ios) {
+    const tag = '<script>\n' + PLACEHOLDER + '</script>';
+    if (!shell.includes(tag)) throw new Error('web/index.html: the game script tag changed; update the iOS build');
+    const bridge = fs.readFileSync(path.join(root, 'ios/web-bridge.js'), 'utf8');
+    // the game as text, then the bridge that starts it (it must come after the text it reads)
+    return shell.replace(tag, () => '<script type="text/plain" id="islamdunk-game">\n' + gameScript(root) + '</script>\n<script>\n' + bridge + '</script>');
+  }
   let html = shell.replace(PLACEHOLDER, () => gameScript(root));
   if (electron) {
     const bridge = fs.readFileSync(path.join(root, 'electron/renderer-bridge.js'), 'utf8');
@@ -60,7 +69,7 @@ export default function islamDunk({ target = 'web' } = {}) {
     load(id) { return id === EMPTY_ENTRY ? 'export {};' : null; },
     generateBundle(_, bundle) {
       for (const k of Object.keys(bundle)) if (bundle[k].type === 'chunk') delete bundle[k];
-      this.emitFile({ type: 'asset', fileName: 'index.html', source: pageHtml(root, { electron: target === 'electron' }) });
+      this.emitFile({ type: 'asset', fileName: 'index.html', source: pageHtml(root, { electron: target === 'electron', ios: target === 'ios' }) });
     },
     configureServer(server) {
       const watchDirs = [path.join(root, 'src'), path.join(root, 'web'), path.join(root, 'electron/renderer-bridge.js')];

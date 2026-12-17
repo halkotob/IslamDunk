@@ -3,6 +3,7 @@
 //   npm test                         builds dist/web, then the fast tier (the runner at the end of this file)
 //   npm run test:full                every test (CI: .github/workflows/test.yml)
 //   node tests/run.mjs [--page dist/web/index.html] [--ref path/to/reference/index.html] [--only name,prefix-*,tag] [--full] [--workers N] [--list]
+//                      [--browser webkit]   (the tests in Safari's engine, as the iPhone app runs them: .github/workflows/ios.yml)
 //
 // Tests:
 //   cpu-parity   seeded CPU-vs-CPU games (2v2 timed, first-to, half court, 1 on 1). With --ref, the same
@@ -73,7 +74,7 @@
 //                keyboard, pad, touch); Share (a phone profile with Web Share, the download, the link). rb-plays: saves on one
 //                phone during a rollback match, no desync
 // Every test fails on any uncaught page error.
-import { chromium, devices } from 'playwright';
+import { chromium, webkit, devices } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -116,6 +117,10 @@ import { passTests } from './pass.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+// (docs/plans/app-store.md, Q2) --browser webkit: the same tests in Safari's engine (Playwright's WebKit), as the iPhone app
+// runs them. Tests that drive Chromium's DevTools protocol (CPU throttling, heap) can't run there.
+const BROWSER = arg('--browser', 'chromium');
+if (!{ chromium: 1, webkit: 1 }[BROWSER]) { console.log('--browser: chromium or webkit'); process.exit(2); }
 const PAGE = path.resolve(ROOT, arg('--page', 'dist/web/index.html'));
 const REF = arg('--ref', null) ? path.resolve(arg('--ref')) : null;
 const ONLY = (arg('--only', '') || '').split(',').filter(Boolean);
@@ -2128,7 +2133,7 @@ const ran = [...par, ...ser];
 if (process.argv.includes('--dry')) { console.log(ran.map(n => `${n} ${plan[n] || 10}`).join('\n')); process.exit(0); }   // (what this group would run, with its planned times)
 
 const { srv, base } = await serve();
-console.log(`Testing ${path.relative(ROOT, PAGE)}${REF ? ' against reference ' + REF : ''}: ${TIER} tier, ${ran.length} tests${SHARD || SSHARD ? ` (of ${names.length}: ${SHARD ? 'shard ' + SHARD : ''}${SHARD && SSHARD ? ', ' : ''}${SSHARD ? 'serial ' + SSHARD : ''})` : ''} (${par.length} on ${WORKERS} workers, then ${ser.length} alone)\n`);
+console.log(`Testing ${path.relative(ROOT, PAGE)}${BROWSER !== 'chromium' ? ' in ' + BROWSER : ''}${REF ? ' against reference ' + REF : ''}: ${TIER} tier, ${ran.length} tests${SHARD || SSHARD ? ` (of ${names.length}: ${SHARD ? 'shard ' + SHARD : ''}${SHARD && SSHARD ? ', ' : ''}${SSHARD ? 'serial ' + SSHARD : ''})` : ''} (${par.length} on ${WORKERS} workers, then ${ser.length} alone)\n`);
 const T0 = Date.now(), took = {}, results = {};
 let failed = 0;
 // (v9.17.6, Q9) an online test whose only failure is a desync the game put right (r.desyncOnly: it says so itself) runs
@@ -2149,7 +2154,7 @@ async function runOne(n, browser) {
   console.log([`${r && r.ok ? 'PASS' : 'FAIL'}  ${n}  (${took[n].toFixed(1)} s)`, ...((r && r.detail) || []).map(d => '      ' + d)].join('\n'));
 }
 async function worker(queue) {
-  const browser = await chromium.launch();
+  const browser = await (BROWSER === 'webkit' ? webkit.launch() : chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}));   // (CHROMIUM_PATH: another Chromium than the pinned Playwright's)
   try { for (let n; (n = queue.shift()) != null;) await runOne(n, browser); } finally { await browser.close(); }
 }
 const queue = par.slice();

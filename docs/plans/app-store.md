@@ -96,6 +96,23 @@ respected (the ambient category, what players expect from a game).
 **Done when** the app builds in CI, installs from TestFlight, plays a match, survives backgrounding mid-match, a phone
 call and a rotation, and the web build is byte-identical to before.
 
+Built (17 Dec), waiting on a TestFlight build for the device checks:
+- **The Xcode project** (`ios/`, Capacitor 9.2, Swift packages, no CocoaPods): bundle ID `com.masaajidgames.islamdunk`,
+  iOS 16 and later, iPhone and iPad, landscape only, no status bar, the home bar hidden and edge swipes deferred
+  (`App.swift`), Game Mode on (`GCSupportsGameMode`), `ITSAppUsesNonExemptEncryption` NO, a privacy manifest
+  (`PrivacyInfo.xcprivacy`: no tracking; an anonymous id and gameplay for online play, app function only; file
+  timestamps C617.1, UserDefaults CA92.1: the owner checks it against the App Privacy answers), a shared `App`
+  scheme for CI.
+- **Icon and launch screen** drawn by the game's logo code: `npm run ios:assets` (`scripts/make-ios-assets.mjs`;
+  1024 px, no alpha).
+- **The page:** `vite build --mode ios` → `dist/ios/` (`npm run build:ios` also runs `cap sync ios`, which needs Node
+  24). The web build is byte-identical (checked by `npm run check:pages` in the ios workflow).
+- **The bridge** (`ios/web-bridge.js`): `islamDunkNative` with `platform: 'ios'`, `edition: 'full'`,
+  `storeBuild: ''` (step 5 sets it), `storage`. The game ships as text and starts once the save file is read (see
+  step 3). `navigator.standalone` is true in the app, so no Add to Home Screen tip, sheet or note.
+- **Tests:** `npm run test:ios` (`tests/ios-bridge.mjs`, a fake Capacitor file system; Chromium and `--browser webkit`).
+- **Not done yet:** audio interruptions (calls, Siri) and the silent switch, checked on a device first.
+
 ### 3. Saves that can't be lost (and iCloud)
 
 `storage` on iOS writes the same JSON file the desktop app does (Capacitor Filesystem in the app's Library folder,
@@ -106,6 +123,12 @@ the app.
 
 **Done when** a career survives an app update, a reinstall with iCloud on, and a device move (TestFlight on two
 devices), and Export/Import save still works.
+
+The file part is built (17 Dec, with step 2): the desktop app's format and rules in `ios/web-bridge.js`
+(`Library/saves/islamdunk-save.json`, 300 ms after the last change, temp file then rename, one `.bak` a session of a
+good file only, a damaged one kept as `.broken` and the backup loaded, written at once when the app leaves the
+screen). Tested with a fake file system: first start, a wiped web view restored from the file, the backup rules, the
+background write. iCloud (A5) is still to do.
 
 ### 4. The free tier and the unlock (A1)
 
@@ -153,6 +176,12 @@ key (fastlane or `xcrun altool`/`notarytool` equivalents). Build number from the
 
 **Done when** a tag produces a TestFlight build with no one touching a Mac.
 
+The unsigned half is built (17 Dec): `.github/workflows/ios.yml` `xcode` job, on `macos-26` with Xcode 26: the page,
+`cap sync`, a Release build for devices (unsigned, version from `package.json`, build number from the run), a Debug
+build for the Simulator, then the app started on an iPhone and an iPad Simulator, still running after 25 s, with
+screenshots kept as an artifact. It runs when the app's files change, by hand, and weekly. Signing and the upload
+join once step 1's secrets exist.
+
 ### 8. WebKit tests and the phone performance pass
 
 - Q2: run `mobile`, `rb-touch` and a rollback match between Chromium and WebKit pages in Playwright's WebKit at
@@ -165,6 +194,14 @@ key (fastlane or `xcrun altool`/`notarytool` equivalents). Build number from the
 
 **Done when** the WebKit tests pass in CI, perf-results.md has iPhone rows meeting 60 fps, and the iPad census is
 clean.
+
+Started (17 Dec): `node tests/run.mjs --browser webkit` runs the suite in Playwright's WebKit; the ios workflow's
+`webkit (report)` job runs 19 of them at iPhone size (phone layout, touch, saves, the story's first chapter, seeded CPU
+games, online passes) without failing the run yet, so the first runs show what Safari's engine breaks. Tests that
+drive Chromium's DevTools protocol (CPU throttling, heap) can't run in WebKit. `rb-determinism` also replays a
+3,600-frame match in Safari's JavaScript engine (JavaScriptCore, through bun) and compares it frame by frame with
+Chromium: identical here (17 Dec). The main CI has no bun, so it skipped that half; the ios workflow's page job now
+installs bun and runs it.
 
 ### 9. The store kit
 

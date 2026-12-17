@@ -19,6 +19,9 @@
     "steam:art": "vite build --mode web && node tools/steam-art.mjs",
     "steam:achievements": "vite build --mode web && node tools/steam-achievements.mjs",
     "check:steam": "python3 .claude/skills/steam-publish/scripts/check_steam_build.py steam/scripts/app_build_full.vdf --strict && python3 .claude/skills/steam-publish/scripts/check_steam_build.py steam/scripts/app_build_demo.vdf --strict",
+    "build:ios": "vite build --mode ios && cap sync ios",
+    "ios:assets": "vite build --mode web && node scripts/make-ios-assets.mjs",
+    "test:ios": "vite build --mode ios && node tests/ios-bridge.mjs",
     "dist:electron": "vite build --mode electron && electron-builder --config electron/electron-builder.yml",
     "test": "vite build --mode web && vite build --mode review && node tests/run.mjs",
     "test:full": "vite build --mode web && vite build --mode review && node tests/run.mjs --full",
@@ -39,6 +42,11 @@
     "sound-list": "node tools/sound-list.mjs"
   },
   "devDependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.0",
     "electron": "^38.0.0",
     "electron-builder": "^26.0.0",
     "magic-string": "^0.30.0",

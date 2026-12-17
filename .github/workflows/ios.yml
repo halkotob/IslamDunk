@@ -1,0 +1,159 @@
+# The iPhone and iPad app (docs/plans/app-store.md, steps 2, 7 and 8).
+#   ios page   the app's page (dist/ios) and its save bridge, in Chromium and in WebKit (Safari's engine)
+#   webkit     game tests in Playwright's WebKit at iPhone size (Q2). For now a report: it shows what fails in Safari's
+#              engine without failing the run; once it's green, drop continue-on-error so it guards every change
+#   xcode      the Xcode project built with Xcode 26 on a macOS runner (unsigned: no Apple account needed yet), the app
+#              installed and started in the iOS Simulator, and a screenshot of it kept as an artifact
+# macOS minutes cost far more than Linux ones, so this runs only when the app's files change, by hand, and once a week
+# (a new Xcode or iOS on the runner image shows up there first). Signing and TestFlight upload join once the Apple
+# account's secrets exist.
+name: ios
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['ios/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'web/index.html', 'tools/vite-plugin-islamdunk.js', 'vite.config.js', 'tests/ios-bridge.mjs', 'scripts/make-ios-assets.mjs', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'web/index.html', 'tools/vite-plugin-islamdunk.js', 'vite.config.js', 'tests/ios-bridge.mjs', 'scripts/make-ios-assets.mjs', '.github/workflows/ios.yml']
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+defaults:
+  run:
+    shell: bash   # (-eo pipefail: a failing xcodebuild fails the step even when piped through tail)
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  page:
+    name: ios page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium webkit
+      - name: System libraries
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update && npx playwright install-deps chromium webkit && break
+            [ $i = 3 ] && exit 1; echo "apt failed, trying again in 20 s"; sleep 20
+          done
+      # the web build is unchanged by the iOS work: the same bytes as the committed GitHub Pages page
+      - run: npm run check:pages
+      - run: npx vite build --mode ios
+      - run: node tests/ios-bridge.mjs
+      - run: node tests/ios-bridge.mjs --browser webkit
+      # the same 3,600-frame match in Chromium and in Safari's JavaScript engine (JavaScriptCore, through bun), frame by
+      # frame: an iPhone and a Steam player must simulate the same game online (the main CI has no bun)
+      - uses: oven-sh/setup-bun@v2
+      - run: node tests/run.mjs --only rb-determinism
+
+  webkit:
+    name: webkit (report)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install webkit
+      - name: System libraries and the baseline fonts
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update && npx playwright install-deps webkit && sudo apt-get install -y --no-install-recommends fonts-inter && break
+            [ $i = 3 ] && exit 1; echo "apt failed, trying again in 20 s"; sleep 20
+          done
+      - run: npx vite build --mode web && npx vite build --mode review
+      # the phone layout and touch, saves, the story's first chapter, the first match, seeded CPU games and the menus;
+      # not the tests that drive Chromium's DevTools protocol (CPU throttling, heap: rb-touch, rb-slow, menu-fit, ...)
+      - run: node tests/run.mjs --browser webkit --workers 2 --only mobile,landscape,tap-targets,text-size,hold-tap,controls,feel,minis,phase3,save-backup,save-broken,save-full,save-export,save-old,story-ch0,story-reload,first-easy,cpu-parity,online-pass
+      - name: Keep the test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-output
+          path: tests/output/
+          if-no-files-found: ignore
+
+  xcode:
+    name: xcode build + simulator
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      # (the Capacitor CLI needs Node 24)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Xcode 26 or later (App Store uploads need the iOS 26 SDK since 28 April 2026)
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -1)"
+          xcodebuild -version
+          major=$(xcodebuild -version | awk '/^Xcode/{split($2,v,"."); print v[1]}')
+          [ "$major" -ge 26 ] || { echo "Xcode $major: need 26 or later"; exit 1; }
+      - name: The app's page into the Xcode project
+        run: npx vite build --mode ios && npx cap sync ios
+      - name: Build for iPhone and iPad (Release, unsigned)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d build/device/Build/Products/Release-iphoneos/App.app
+          plutil -p build/device/Build/Products/Release-iphoneos/App.app/Info.plist | grep -E 'CFBundleShortVersionString|CFBundleVersion|DTSDKName|DTXcode'
+          test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
+          test -f build/device/Build/Products/Release-iphoneos/App.app/public/index.html
+      - name: Build for the Simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Start it in the Simulator (an iPhone, then an iPad)
+        run: |
+          mkdir -p ios-shots
+          APP=build/sim/Build/Products/Debug-iphonesimulator/App.app
+          for kind in iPhone iPad; do
+            UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x) for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('$kind')]
+          c.sort(key=lambda t:(t[0],t[1]['name']))
+          print(c[-1][1]['udid'] if c else '')")
+            [ -n "$UDID" ] || { echo "no $kind simulator"; continue; }
+            echo "$kind: $(xcrun simctl list devices | grep $UDID)"
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl launch "$UDID" com.masaajidgames.islamdunk
+            sleep 25
+            xcrun simctl io "$UDID" screenshot "ios-shots/$kind.png"
+            # still running after 25 s (not crashed at start)
+            xcrun simctl spawn "$UDID" launchctl list | grep -q com.masaajidgames.islamdunk || { echo "$kind: the app isn't running"; exit 1; }
+            xcrun simctl shutdown "$UDID"
+          done
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshots
+          path: ios-shots/
+          if-no-files-found: ignore

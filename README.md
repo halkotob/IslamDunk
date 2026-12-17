@@ -107,6 +107,23 @@ Edit `src/`, run `npm run publish:web`, and commit both.
 - Not yet: Steamworks (achievements, cloud saves). The achievement table already carries Steam API names
   (`src/data/achievements.js`).
 
+## iPhone and iPad (Capacitor)
+
+On its way to the App Store: [docs/plans/app-store.md](docs/plans/app-store.md). The app (`ios/`, Capacitor 9) wraps
+the same single-file game, bundled, never loaded from the web.
+
+| Command | What it does |
+|---|---|
+| `npm run build:ios` | `dist/ios/` (the page, with the iOS save bridge `ios/web-bridge.js`), then `cap sync ios` into the Xcode project. The Capacitor CLI needs Node 24. |
+| `npm run test:ios` | The app's page with a fake Capacitor file system: the save file, its backup, a wiped web view restored. `--browser webkit` for Safari's engine. |
+| `npm run ios:assets` | The app icon and launch screen, drawn by the game's logo code. |
+| `node tests/run.mjs --browser webkit --only ...` | Game tests in Safari's engine. |
+
+Building needs Xcode 26 on a Mac, or the `ios` workflow (`.github/workflows/ios.yml`): it builds the app unsigned on a
+macOS runner and starts it in the iPhone and iPad Simulators (screenshots in the run's artifacts). On a Mac: `npm run
+build:ios`, then open `ios/App/App.xcodeproj` and run. Saves live in `Library/saves/islamdunk-save.json` in the app's
+container, in the desktop app's format.
+
 ## Online play
 
 Two players, host + guest. Transports: the claude.ai room (inside claude.ai), Firebase Realtime Database
