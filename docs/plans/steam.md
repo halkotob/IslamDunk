@@ -169,6 +169,12 @@ Early Access answers, tags, the features to tick and why, languages, system requ
 as the phone audit sets them, into `release/steam/shots/`. Waiting on the owner: the art look, the shots to use, the
 text's edits, the Early Access length and pricing answers.
 
+Trailer (17 Dec, 9.42.0): `npm run steam:trailer` (`tools/steam-trailer.mjs`): the game's frames stepped one per video
+frame (seeded, so the same cut every time), highlight plays drawn by `playDraw` at 1080p with a slow motion at the
+slam, live screens set up as the phone audit sets them, title cards in the game's fonts, the logo end card; H.264 with
+ffmpeg into `release/steam/trailer/`. No sound yet: a soundtrack (the game's own sounds, or music) is the next cut.
+The card lines are claims like the store page's: keep them true.
+
 ### 7. Lock the web version (S9)
 
 When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo
