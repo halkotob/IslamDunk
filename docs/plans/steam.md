@@ -175,6 +175,9 @@ slam, live screens set up as the phone audit sets them, title cards in the game'
 ffmpeg into `release/steam/trailer/`. No sound yet: a soundtrack (the game's own sounds, or music) is the next cut.
 The card lines are claims like the store page's: keep them true.
 
+Round 2 (17 Dec): three louder arcade looks (C Slam Burst, D Neon Night, E Face-Off), drums-and-voices music sketches
+and the trailer with sound: `docs/steam/pitch-arcade.md`. Waiting on the owner's pick.
+
 ### 7. Lock the web version (S9)
 
 When the owner says: GitHub Pages serves a page with the store links instead of the game; the owner makes the repo

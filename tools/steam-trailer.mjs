@@ -46,6 +46,13 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; const f
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });   // the game's canvas at 1920x1080
+// --font: Lilita One from a local file where Google Fonts can't be reached (as tools/steam-art-arcade.mjs)
+const FONT_FILE = arg('--font', '');
+if (FONT_FILE) {
+  const font = fs.readFileSync(path.resolve(FONT_FILE));
+  await ctx.route(/fonts\.googleapis\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', headers: { 'access-control-allow-origin': '*' }, body: "@font-face { font-family: 'Lilita One'; src: url(https://fonts.gstatic.com/local/lilita-one.woff2) format('woff2'); }" }));
+  await ctx.route(/fonts\.gstatic\.com/, r => r.fulfill({ status: 200, contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: font }));
+}
 // seeded randomness; the game's frames run when this script says (one per video frame), not on the display's clock
 await ctx.addInitScript(`(() => { let s = ${SEED}; Math.random = () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { localStorage.setItem('islamdunk.persistNote', '1'); localStorage.setItem('islamdunk.welcomed', '1'); } catch (e) {}
@@ -55,7 +62,7 @@ await ctx.addInitScript(`(() => { let s = ${SEED}; Math.random = () => { s |= 0;
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto(`http://127.0.0.1:${srv.address().port}/?nowelcome=1`);
 await p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen !== undefined && typeof playDraw === 'function');
-await p.evaluate(() => Promise.all([document.fonts.load('70px "Lilita One"'), document.fonts.load('20px "Inter"')]).catch(() => {}));
+await p.evaluate(() => Promise.all([document.fonts.load('70px "Lilita One"'), new Promise(r => setTimeout(r, 1200))]).catch(() => {}));
 
 let n = 0;
 const save = async dataUrl => { fs.writeFileSync(path.join(FR, String(n++).padStart(5, '0') + '.jpg'), Buffer.from(dataUrl.split(',')[1], 'base64')); };
@@ -154,6 +161,17 @@ await browser.close(); srv.close();
 const mp4 = path.join(OUT, 'islam-dunk-trailer.mp4');
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FR, '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '16',
   '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', mp4]);
+// --music a.mp3[,b.mp3]: a soundtrack under it (tools/steam-music.mjs), the second track crossfading in after the
+// first, faded out over the end card: written beside it as islam-dunk-trailer-music.mp4
+const MUSIC = arg('--music', '');
+if (MUSIC) {
+  const tracks = MUSIC.split(',').map(f => path.resolve(ROOT, f)), secs = n / FPS, withMusic = path.join(OUT, 'islam-dunk-trailer-music.mp4');
+  const ins = tracks.flatMap(f => ['-i', f]);
+  const mix = tracks.length > 1 ? `[1:a][2:a]acrossfade=d=1.2:c1=tri:c2=tri[m];[m]` : '[1:a]';
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, ...ins, '-filter_complex', `${mix}atrim=0:${secs.toFixed(2)},afade=t=in:d=0.3,afade=t=out:st=${(secs - 2.5).toFixed(2)}:d=2.5[a]`,
+    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', withMusic]);
+  console.log(`${path.relative(ROOT, withMusic)}: with ${tracks.map(t => path.basename(t)).join(' then ')}`);
+}
 fs.copyFileSync(path.join(FR, String(Math.round(n * 0.25)).padStart(5, '0') + '.jpg'), path.join(OUT, 'poster.jpg'));
 if (!process.argv.includes('--keep-frames')) fs.rmSync(FR, { recursive: true, force: true });
 console.log(`${path.relative(ROOT, mp4)}: ${n} frames, ${(n / FPS).toFixed(1)} s at ${FPS} fps, ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB; plays: ${clips.map(c => c.label).join(', ')}`);
