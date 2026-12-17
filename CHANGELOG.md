@@ -16,6 +16,9 @@
 - **Steam store kit** (step 6, the parts that don't wait on the art): the store page text, Early Access answers,
   tags, features and system requirements (`docs/steam/store/store-page.md`). Also `npm run steam:shots`, which
   takes 1920×1080 screenshots of the real game: a dunk, a Hikmah challenge, the story, the online lobby and more.
+- **Fixes for 9.40.0's red CI:** in the career hub on a phone, the ▲ ▼ that page a long list now stay inside the menu's
+  panel (the list narrows a little when it scrolls); the Review Studio's registry lists the demo's new "full game"
+  badge and the online-pass messages.
 - **Release checklist** (step 8): `docs/steam/release.md`, from accounts to the Release button, with Valve's waits.
 ## 9.40.0: menus fit every screen, and every row is easy to hit
 Playtesters said the menus were bulky, hard to press, and sometimes ran off the screen.

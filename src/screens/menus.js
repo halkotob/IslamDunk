@@ -28,7 +28,7 @@ function pressing(x, y, w, h) { return ptIn(Input.touch, x, y, w, h); }
 //     its taps were 240 px to the left of what you saw).
 // Colours, bevel and fonts as before.
 const MENU_ROW_CSS = 40, MENU_TEXT_CSS = [16, 18, 20], MENU_FLOOR_CSS = 14, MENU_MARGIN = 24;
-const MenuFit = { lists: {}, first: {}, seen: {}, areas: [], drag: null };
+const MenuFit = { lists: {}, first: {}, seen: {}, areas: [], drag: null, edge: {} };   // (edge: key -> the right edge a list's ▲ ▼ must stay inside: its panel)
 function menuCssK(g) {                                      // CSS px per game px, from the transform (W is 960 inside a narrow column)
   try { const T = (g || ctx).getTransform(), w = canvas.getBoundingClientRect().width; return w > 0 && canvas.width ? Math.hypot(T.a, T.b) * w / canvas.width : 1; } catch (e) { return 1; }
 }
@@ -112,7 +112,8 @@ function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true,
   }
   // more above / below: ▲ ▼ at the list's right edge (a tap pages)
   if (scroll) {
-    const cx = x + w + Math.min(34, (W - x - w) / 2), cs = Math.max(16, MENU_FLOOR_CSS / k), tap = Math.max(36, 44 / k);
+    const cs = Math.max(16, MENU_FLOOR_CSS / k), tap = Math.max(36, 44 / k), edge = MenuFit.edge[key];
+    const cx = Math.min(x + w + Math.min(34, (W - x - w) / 2), edge != null ? edge - cs * 0.75 : Infinity);   // (9.42.0: inside its panel)
     const cue = (up, cy, on) => {
       g.save(); g.globalAlpha *= on ? 0.95 : 0.25; g.fillStyle = '#f2cf6b'; g.font = `${cs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(up ? '▲' : '▼', cx, cy); g.textBaseline = 'alphabetic'; g.restore();
