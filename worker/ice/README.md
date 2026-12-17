@@ -64,4 +64,16 @@ online (S9, when the web page is locked).
 Check: `curl -X POST https://islamdunk-ice.<your-subdomain>.workers.dev/pass -d '{"store":"steam","ticket":"00"}'`
 returns `{"error":"ticket"}` (400); a `503 not configured` means a secret or `STEAM_APP_ID` is missing.
 
-Tests: `node worker/ice/test/worker.test.mjs && node worker/ice/test/pass.test.mjs` (CI runs both in the steam job).
+### App Store passes (the iPhone app)
+
+The iPhone app sends `{ "store": "appstore", "jws": "..." }`: StoreKit 2's signed transaction for the full-game
+purchase (`com.masaajidgames.islamdunk.fullgame`). `src/appstore.js` checks it offline, with no Apple API key: the
+certificate chain ends at Apple Root CA G3 (pinned), each certificate signs the next and carries Apple's marker, the
+leaf signs the transaction, and the transaction is this app's full game, not refunded, from Production (or Sandbox,
+which TestFlight uses, while `APPSTORE_SANDBOX = "1"`). The pass's tag comes from the original transaction id, so a
+reinstall gets the same one. Nothing to set up beyond the pass key above: the bundle and product ids are in
+`wrangler.toml`, and `capacitor://localhost` (the app's page) is in `ALLOWED_ORIGINS`. Once the game is out, set
+`APPSTORE_SANDBOX = "0"` and deploy.
+
+Tests: `node worker/ice/test/worker.test.mjs && node worker/ice/test/pass.test.mjs && node worker/ice/test/appstore.test.mjs`
+(CI runs them in the steam job; `appstore.test.mjs` uses a fake chain in `test/appstore-chain/`).

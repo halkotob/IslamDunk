@@ -1,6 +1,7 @@
 // Online passes (docs/plans/steam.md, S5): proof that a player owns the full game, signed by this Worker.
 //
-//   POST /pass  { store: 'steam', ticket: '<hex>' }  ->  200 { pass, exp }
+//   POST /pass  { store: 'steam', ticket: '<hex>' }     ->  200 { pass, exp }
+//   POST /pass  { store: 'appstore', jws: '<StoreKit 2 signed transaction>' }  (src/appstore.js)
 //
 // A pass is  base64url(JSON payload) "." base64url(Ed25519 signature of the payload part), the payload being
 //   { v: 1, s: 'steam', a: '<account tag>', exp: <unix s>, iat: <unix s> }
@@ -10,12 +11,14 @@
 //
 // Steam: the desktop app asks Steam for a Web API ticket (identity "islamdunk"); this Worker checks it with Steam's
 // partner Web API (ISteamUserAuth/AuthenticateUserTicket) and that the account has the full game
-// (ISteamUser/CheckAppOwnership). Other stores add their own check in STORES.
+// (ISteamUser/CheckAppOwnership). The App Store: src/appstore.js. Other stores add their own check in STORES.
 //
 // Secrets (wrangler secret put, never in the repo):
 //   PASS_PRIVATE_KEY     the Ed25519 private key, PKCS#8 base64 (node worker/ice/scripts/pass-keys.mjs makes a pair)
 //   STEAM_WEB_API_KEY    a Steamworks publisher Web API key (Steamworks > Users & Permissions > Manage Groups)
 // Vars (wrangler.toml): STEAM_APP_ID (the full game's App ID), PASS_TTL (seconds, default 14400 = 4 h)
+
+import { appstoreCheck } from './appstore.js';
 
 export const IDENTITY = 'islamdunk';
 const STEAM = 'https://partner.steam-api.com';
@@ -86,7 +89,8 @@ export const STORES = {
     const own = o && o.appownership;
     if (!own || own.ownsapp !== true) return { status: 403, error: 'not owned' };
     return { account: String(p.steamid) };
-  }
+  },
+  appstore: (env, body) => appstoreCheck(env, body)
 };
 
 export async function handlePass(request, env, json) {

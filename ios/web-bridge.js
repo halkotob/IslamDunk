@@ -124,7 +124,7 @@
       if (N.edition !== 'full') return Promise.resolve({ error: 'demo' });
       return me('storeReceipt').then(function (r) {
         if (!r || !r.jws) return { error: 'not-owned' };
-        return fetch(PASS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ store: 'appstore', jws: r.jws }) })
+        return fetch(PASS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ store: 'appstore', jws: r.jws }) })
           .then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { return res.ok && j && j.pass ? { pass: j.pass, exp: j.exp } : { error: (j && j.error) || ('http-' + res.status) }; }); },
             function () { return { error: 'offline' }; });
       }, function () { return { error: 'store-off' }; });

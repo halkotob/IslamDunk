@@ -56,9 +56,10 @@ export default {
     const url = new URL(request.url), rawOrigin = request.headers.get('Origin');
     let origin = allowedOrigin(rawOrigin, env);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    if (url.pathname === '/pass') {                    // from the desktop app's main process (no Origin, no CORS)
-      if (await limited(env, 'pass:' + ip)) return json(429, { error: 'rate limited' }, null);
-      return handlePass(request, env, (st, b) => json(st, b, null));
+    if (url.pathname === '/pass') {                    // the desktop app's main process (no Origin), or the iPhone app's page
+      // (capacitor://localhost, in ALLOWED_ORIGINS; it posts text/plain, so there's no preflight to answer)
+      if (await limited(env, 'pass:' + ip)) return json(429, { error: 'rate limited' }, origin);
+      return handlePass(request, env, (st, b) => json(st, b, origin));
     }
     if (url.pathname !== '/ice') return json(404, { error: 'not found' }, origin);
     // a preflight can't carry the pass: any page asking to send one may ask; the GET itself is checked below

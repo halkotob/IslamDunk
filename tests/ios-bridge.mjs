@@ -105,8 +105,9 @@ await test('first-start', async () => {
   const n = await p.evaluate(() => ({ platform: islamDunkNative.platform, edition: islamDunkNative.edition, store: islamDunkNative.storeBuild }));
   must(n.platform === 'ios' && n.edition === 'demo' && n.store === 'appstore', JSON.stringify(n));   // (a new install: the free game)
   await p.evaluate(() => localStorage.setItem('islamdunk.test', 'hello'));
-  await sleep(600);
-  const f = await files(p), s = saveOf(f), log = await p.evaluate(() => window.__fsLog);
+  let f, s;                                                // 300 ms later, or after a write already under way (WebKit is slow)
+  for (let t = 0; t < 30 && !(s && s.items['islamdunk.test']); t++) { await sleep(200); f = await files(p); s = saveOf(f); }
+  const log = await p.evaluate(() => window.__fsLog);
   must(s && s.v === 1 && s.items['islamdunk.test'] === 'hello' && s.savedAt, 'the file: ' + JSON.stringify(s && s.items));
   must(!('LIBRARY:' + SAVE + '.tmp' in f), 'the temp file was left behind');
   must(log.includes('writeFile ' + SAVE + '.tmp') && log.includes('rename ' + SAVE + '.tmp>' + SAVE), 'not written atomically: ' + log.join(', '));
