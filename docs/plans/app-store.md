@@ -203,6 +203,13 @@ drive Chromium's DevTools protocol (CPU throttling, heap) can't run in WebKit. `
 Chromium: identical here (17 Dec). The main CI has no bun, so it skipped that half; the ios workflow's page job now
 installs bun and runs it.
 
+First WebKit report (run 50134757385, 17 Dec): **18 of 19 pass** in Safari's engine: phone layout and touch, tap
+targets, text size, saves (backup, broken, full, export, old saves), the story's first chapter and a reload, the first
+match, seeded CPU games, controls, mini games, and two players with online passes. **`landscape` fails:** the WebKit
+page closed (crashed) while the test turned the phone upright in the middle of a match. The iPhone app is locked to
+landscape, but an iPad window can be resized taller than wide, so this needs finding before release: reproduce in
+WebKit, then on an iPad Simulator.
+
 ### 9. The store kit
 
 Screenshots at 2868×1320 (and 13" iPad) drawn from the game like the Steam art (extend `tools/steam-art.mjs` or a
