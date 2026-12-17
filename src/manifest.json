@@ -161,6 +161,7 @@
     "screens/replays.js",
     "core/steam-link.js",
     "core/demo.js",
+    "core/ios-link.js",
     "boot.js"
   ]
 }

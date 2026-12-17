@@ -28,7 +28,8 @@ const Pass = {
     if (this.p) return this.p;
     this.state = 'pending'; this.why = '';
     const n = this.native();
-    const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) || null;
+    const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) ||
+      (n && n.pass && (() => n.pass())) || null;   // (the iPhone app: the App Store's signed purchase, ios/web-bridge.js)
     this.p = Promise.resolve().then(() => src ? src() : { error: 'no-store' })
       .then(r => r && typeof r.pass === 'string' && r.exp > 0 ? this.check(r.pass, true).then(ok => ok ? r : { error: 'bad-pass' }) : r || { error: 'none' })
       .catch(() => ({ error: 'error' }))
@@ -59,16 +60,16 @@ const Pass = {
   // the message for a status ('mypass' while we fetch ours, 'needpass' when the host turned us away, 'hostpass' when
   // the host has no pass)
   message(st) {
-    const store = 'Steam';
+    const n = this.native(), apple = !!(n && n.storeBuild === 'appstore'), store = apple ? 'the App Store' : 'Steam';
     if (st === 'mypass') {
       if (this.state === 'pending' || this.state === 'idle') return `Checking with ${store} that this copy of Islam Dunk is yours...`;
       const w = this.why;
       if (w === 'steam-off') return `Online play needs ${store}. Start Islam Dunk from ${store}, then try again.`;
-      if (w === 'not-owned') return `${store} says this account doesn't own Islam Dunk, so online play is off.`;
+      if (w === 'not-owned') return apple ? 'Online play is in the full game. Unlock it to play online.' : `${store} says this account doesn't own Islam Dunk, so online play is off.`;
       if (w === 'demo') return 'Online play is in the full game.';
       return `Couldn't confirm your copy with ${store} (${w}). Check your connection, then press Enter to try again.`;
     }
-    if (st === 'needpass') return 'This game is only for players who own Islam Dunk. Get the full game on Steam to play online together.';
+    if (st === 'needpass') return 'This game is only for players who own Islam Dunk. ' + (apple ? 'Your friend needs the full game to play online together.' : 'Get the full game on Steam to play online together.');
     if (st === 'hostpass') return 'That game can’t be joined from your copy: it isn’t the full game from an official store, so it has no online pass. Your friend needs the full game.';
     return '';
   }

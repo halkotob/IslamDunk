@@ -10,6 +10,10 @@ const DEMO = (() => {
   try { const n = window.islamDunkNative; if (n && n.edition === 'demo') return true; } catch (e) {}
   try { return /[?&]demo=1(&|$)/.test(location.search); } catch (e) { return false; }
 })();
+// (docs/plans/app-store.md, step 4) In the iPhone app the same lock is the free game, and Get the full game is Apple's
+// purchase (ios/web-bridge.js): the words say so ("Unlock", "this device"), and the title says FREE, not demo.
+const DEMO_IOS = (() => { try { const n = window.islamDunkNative; return !!(n && n.platform === 'ios'); } catch (e) { return false; } })();
+const DEMO_GET = () => { if (!DEMO_IOS) return 'Get the full game'; let p = ''; try { p = window.islamDunkNative.price || ''; } catch (e) {} return p ? 'Unlock for ' + p : 'Unlock the full game'; };   // (short: the card's button is narrow, and some prices are long)
 const DEMO_TEAMS = 4;                                      // Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam: one of each tier and two Solid
 const DEMO_LOCK = /^(2 players$|3 on 3|Tournament|League|Barakah Run|Daily challenges|Online|Teams & Players)/;
 function demoStore() {
@@ -20,14 +24,16 @@ function demoStore() {
 const DEMO_WHAT = { '2 players': 'Playing with a friend on this device is', '3 on 3': '3 on 3 is', 'Tournament': 'Tournaments are', 'League': 'Leagues are',
   'Barakah Run': 'Barakah Run is', 'Daily challenges': 'The daily challenges are', 'Online': 'Online play is', 'Teams & Players': 'Making your own teams and players is' };
 function demoWall(what) {
-  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. What you do in the demo carries over to the full game on this computer.',
-    yes: ['Get the full game', demoStore], no: ['Back'] });
+  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. ' + (DEMO_IOS
+      ? 'Unlock it once and everything is yours. Your career and progress carry on.'
+      : 'What you do in the demo carries over to the full game on this computer.'),
+    yes: [DEMO_GET(), demoStore], no: ['Back'] });
 }
 function demoChapter() { const m = /^C(\d+)\./.exec((typeof C !== 'undefined' && C && C.story && C.story.at) || ''); return m ? +m[1] : 0; }
 function demoStoryEnd() {
   goTitle();
-  askConfirm({ title: 'That’s the demo’s story', text: 'Chapter 1 and the rest of the career, the league, the masjid and the national stage are in the full game. Your career carries over.',
-    yes: ['Get the full game', demoStore], no: ['Back'] });
+  askConfirm({ title: DEMO_IOS ? 'Chapter 1 is in the full game' : 'That’s the demo’s story', text: 'Chapter 1 and the rest of the career, the league, the masjid and the national stage are in the full game. Your career carries over.',
+    yes: [DEMO_GET(), demoStore], no: ['Back'] });
 }
 if (DEMO) {
   MINI_GAMES.length = 1;                                   // Lightning
@@ -62,7 +68,7 @@ if (DEMO) {
       _r.apply(this, arguments);
       if (Game.screen !== 'title' || Game.confirm) return;
       const o = Math.round((W - 960) / 2); g.save(); g.translate(o, 0);
-      g.font = `14px ${FONT}`; const t = 'FREE DEMO', w = g.measureText(t).width + 28, x = 480 - w / 2, y = 208;
+      g.font = `14px ${FONT}`; const t = DEMO_IOS ? 'FREE' : 'FREE DEMO', w = g.measureText(t).width + 28, x = 480 - w / 2, y = 208;
       g.fillStyle = '#e8c35a'; roundRect(g, x, y, w, 22, 11); g.fill();
       g.fillStyle = '#0b1722'; g.textAlign = 'center'; g.fillText(t, 480, y + 16);
       g.restore();

@@ -30689,7 +30689,8 @@ const Pass = {
     if (this.p) return this.p;
     this.state = 'pending'; this.why = '';
     const n = this.native();
-    const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) || null;
+    const src = (typeof window !== 'undefined' && window.ISLAMDUNK_PASS_SOURCE) || (n && n.steam && n.steam.pass && (() => n.steam.pass())) ||
+      (n && n.pass && (() => n.pass())) || null;   // (the iPhone app: the App Store's signed purchase, ios/web-bridge.js)
     this.p = Promise.resolve().then(() => src ? src() : { error: 'no-store' })
       .then(r => r && typeof r.pass === 'string' && r.exp > 0 ? this.check(r.pass, true).then(ok => ok ? r : { error: 'bad-pass' }) : r || { error: 'none' })
       .catch(() => ({ error: 'error' }))
@@ -30720,16 +30721,16 @@ const Pass = {
   // the message for a status ('mypass' while we fetch ours, 'needpass' when the host turned us away, 'hostpass' when
   // the host has no pass)
   message(st) {
-    const store = 'Steam';
+    const n = this.native(), apple = !!(n && n.storeBuild === 'appstore'), store = apple ? 'the App Store' : 'Steam';
     if (st === 'mypass') {
       if (this.state === 'pending' || this.state === 'idle') return `Checking with ${store} that this copy of Islam Dunk is yours...`;
       const w = this.why;
       if (w === 'steam-off') return `Online play needs ${store}. Start Islam Dunk from ${store}, then try again.`;
-      if (w === 'not-owned') return `${store} says this account doesn't own Islam Dunk, so online play is off.`;
+      if (w === 'not-owned') return apple ? 'Online play is in the full game. Unlock it to play online.' : `${store} says this account doesn't own Islam Dunk, so online play is off.`;
       if (w === 'demo') return 'Online play is in the full game.';
       return `Couldn't confirm your copy with ${store} (${w}). Check your connection, then press Enter to try again.`;
     }
-    if (st === 'needpass') return 'This game is only for players who own Islam Dunk. Get the full game on Steam to play online together.';
+    if (st === 'needpass') return 'This game is only for players who own Islam Dunk. ' + (apple ? 'Your friend needs the full game to play online together.' : 'Get the full game on Steam to play online together.');
     if (st === 'hostpass') return 'That game can’t be joined from your copy: it isn’t the full game from an official store, so it has no online pass. Your friend needs the full game.';
     return '';
   }
@@ -31645,6 +31646,10 @@ const DEMO = (() => {
   try { const n = window.islamDunkNative; if (n && n.edition === 'demo') return true; } catch (e) {}
   try { return /[?&]demo=1(&|$)/.test(location.search); } catch (e) { return false; }
 })();
+// (docs/plans/app-store.md, step 4) In the iPhone app the same lock is the free game, and Get the full game is Apple's
+// purchase (ios/web-bridge.js): the words say so ("Unlock", "this device"), and the title says FREE, not demo.
+const DEMO_IOS = (() => { try { const n = window.islamDunkNative; return !!(n && n.platform === 'ios'); } catch (e) { return false; } })();
+const DEMO_GET = () => { if (!DEMO_IOS) return 'Get the full game'; let p = ''; try { p = window.islamDunkNative.price || ''; } catch (e) {} return p ? 'Unlock for ' + p : 'Unlock the full game'; };   // (short: the card's button is narrow, and some prices are long)
 const DEMO_TEAMS = 4;                                      // Al-Noor, At-Taqwa, Ar-Rahmah, As-Salam: one of each tier and two Solid
 const DEMO_LOCK = /^(2 players$|3 on 3|Tournament|League|Barakah Run|Daily challenges|Online|Teams & Players)/;
 function demoStore() {
@@ -31655,14 +31660,16 @@ function demoStore() {
 const DEMO_WHAT = { '2 players': 'Playing with a friend on this device is', '3 on 3': '3 on 3 is', 'Tournament': 'Tournaments are', 'League': 'Leagues are',
   'Barakah Run': 'Barakah Run is', 'Daily challenges': 'The daily challenges are', 'Online': 'Online play is', 'Teams & Players': 'Making your own teams and players is' };
 function demoWall(what) {
-  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. What you do in the demo carries over to the full game on this computer.',
-    yes: ['Get the full game', demoStore], no: ['Back'] });
+  askConfirm({ title: 'In the full game', text: (DEMO_WHAT[what] || what + ' is') + ' in the full game of Islam Dunk. ' + (DEMO_IOS
+      ? 'Unlock it once and everything is yours. Your career and progress carry on.'
+      : 'What you do in the demo carries over to the full game on this computer.'),
+    yes: [DEMO_GET(), demoStore], no: ['Back'] });
 }
 function demoChapter() { const m = /^C(\d+)\./.exec((typeof C !== 'undefined' && C && C.story && C.story.at) || ''); return m ? +m[1] : 0; }
 function demoStoryEnd() {
   goTitle();
-  askConfirm({ title: 'That’s the demo’s story', text: 'Chapter 1 and the rest of the career, the league, the masjid and the national stage are in the full game. Your career carries over.',
-    yes: ['Get the full game', demoStore], no: ['Back'] });
+  askConfirm({ title: DEMO_IOS ? 'Chapter 1 is in the full game' : 'That’s the demo’s story', text: 'Chapter 1 and the rest of the career, the league, the masjid and the national stage are in the full game. Your career carries over.',
+    yes: [DEMO_GET(), demoStore], no: ['Back'] });
 }
 if (DEMO) {
   MINI_GAMES.length = 1;                                   // Lightning
@@ -31697,12 +31704,74 @@ if (DEMO) {
       _r.apply(this, arguments);
       if (Game.screen !== 'title' || Game.confirm) return;
       const o = Math.round((W - 960) / 2); g.save(); g.translate(o, 0);
-      g.font = `14px ${FONT}`; const t = 'FREE DEMO', w = g.measureText(t).width + 28, x = 480 - w / 2, y = 208;
+      g.font = `14px ${FONT}`; const t = DEMO_IOS ? 'FREE' : 'FREE DEMO', w = g.measureText(t).width + 28, x = 480 - w / 2, y = 208;
       g.fillStyle = '#e8c35a'; roundRect(g, x, y, w, 22, 11); g.fill();
       g.fillStyle = '#0b1722'; g.textAlign = 'center'; g.fillText(t, 480, y + 16);
       g.restore();
     };
   }
+}
+// ================================================= THE IPHONE APP (docs/plans/app-store.md, steps 4 and 6)
+// In the iPhone and iPad app (ios/web-bridge.js: islamDunkNative.platform 'ios') and nowhere else:
+//   * Settings → Account: Restore purchases (App Review requires it for the unlock) and Game Center (its achievements
+//     screen). The free game's locks and the purchase are src/core/demo.js with the bridge's store().
+//   * Game Center: every achievement also unlocks there, by its `api` name (data/achievements.js), as on Steam
+//     (src/core/steam-link.js). At start, after a quiet sign-in, everything already earned is sent once.
+//   * Haptics: the phone itself taps on dunks, blocks, big makes and the buzzer (the moments controllers rumble on,
+//     src/core/gamepad.js), and on an achievement, behind the same Vibration setting.
+//   * After an unlock the game starts again; a toast says the full game is unlocked.
+const IOS_APP = (() => { try { const n = window.islamDunkNative; return n && n.platform === 'ios' ? n : null; } catch (e) { return null; } })();
+if (IOS_APP) {
+  // ---- Game Center
+  const GC = { on: false };
+  const gcSend = ids => {
+    if (!GC.on || !IOS_APP.gc) return;
+    const apis = [].concat(ids).map(id => ACH_BY_ID[id] && ACH_BY_ID[id].api).filter(Boolean);
+    if (apis.length) IOS_APP.gc.unlock(apis);
+  };
+  if (IOS_APP.gc) IOS_APP.gc.auth().then(on => { GC.on = on; if (on) gcSend(Object.keys(Ach.load().un)); });
+  {
+    const _u = Ach.unlock;
+    Ach.unlock = function (id) { const r = _u.apply(this, arguments); if (r) { gcSend(id); iosTap('success'); } return r; };
+  }
+  // ---- haptics (the phone's own; controllers still rumble through the Gamepad API)
+  function iosTap(kind) {
+    if (!SETTINGS.vibration || !IOS_APP.haptic) return;
+    if (kind !== 'success' && (!M.players || M.attract || !M.players.some(p => p.human >= 0))) return;   // (not the title's CPU match)
+    IOS_APP.haptic(kind);
+  }
+  { const _sl = SFX.slam; SFX.slam = function () { iosTap('heavy'); return _sl.apply(this, arguments); }; }
+  { const _bz = SFX.buzzer; SFX.buzzer = function () { iosTap('medium'); return _bz.apply(this, arguments); }; }
+  { const _bb = blockBall; blockBall = function () { iosTap('medium'); return _bb.apply(this, arguments); }; }
+  { const _mf = makeFeel; makeFeel = function (h, sh, shooter, pts) { const k = _mf.apply(this, arguments); if (!(sh && sh.dunk) && (pts >= 3 || k === 'poster')) iosTap('light'); return k; }; }
+  // the setting covers the phone too: its name and help say so
+  {
+    const it = SET_ITEMS.find(s => s.label === 'Controller vibration');
+    if (it) {
+      it.label = 'Vibration';
+      const _st = it.step; it.step = function () { const r = _st.apply(this, arguments); if (SETTINGS.vibration && IOS_APP.haptic) IOS_APP.haptic('medium'); return r; };
+    }
+    for (const G of SET_GROUPS) if (G.labels) { const i = G.labels.indexOf('Controller vibration'); if (i >= 0) G.labels[i] = 'Vibration'; }
+    SET_DESC['Vibration'] = 'Taps on dunks, blocks and big moments: on this device, and on controllers that support it.';
+  }
+  // ---- Settings → Game: Restore purchases, Game Center
+  {
+    let restoring = false;
+    SET_ITEMS.push({ label: 'Restore purchases', get: () => restoring ? '...' : (IOS_APP.edition === 'full' ? 'Full game' : 'Restore'),
+      step: () => { if (restoring || !IOS_APP.restore) return; restoring = true; IOS_APP.restore().then(() => { restoring = false; }); } });
+    SET_ITEMS.push({ label: 'Game Center', get: () => GC.on ? 'Achievements' : 'Signed out',
+      step: () => { if (GC.on) IOS_APP.gc.show(); else toast('Sign in to Game Center in the Settings app to collect achievements there.'); } });
+    SET_GROUPS.push({ name: 'Account', labels: ['Restore purchases', 'Game Center'] });   // (its own group: Game is full)
+    SET_DESC['Restore purchases'] = 'Already unlocked the full game with this Apple account? Restore it on this device.';
+    SET_DESC['Game Center'] = 'Your achievements are also kept in Game Center when you’re signed in.';
+  }
+  // ---- just unlocked: the game started again as the full game
+  try {
+    if (sessionStorage.getItem('islamdunk.ios.justUnlocked')) {
+      sessionStorage.removeItem('islamdunk.ios.justUnlocked');
+      if (IOS_APP.edition === 'full') setTimeout(() => toast('The full game is unlocked. Thank you!'), 1200);
+    }
+  } catch (e) {}
 }
 
 boot();

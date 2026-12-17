@@ -18,23 +18,42 @@ const html = fs.readFileSync(PAGE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SAVE = 'saves/islamdunk-save.json';
 
-// the fake: Capacitor.nativePromise('Filesystem', ...) over a { path: text } map kept by the test (window.__files),
-// copied in before the page starts and read back out after
-const FAKE_CAP = files => {
-  window.__files = files || {};
+// the fake: Capacitor.nativePromise over a { path: text } map (the Filesystem plugin) and a fake App Store, Game Center
+// and haptics (the IslamDunk plugin, ios/App/App/IslamDunkPlugin.swift). Both live in sessionStorage, so they survive
+// the reload an unlock makes; the test reads them back (window.__files, window.__app).
+//   app: { owned, price, buy: 'bought'|'cancelled'|'pending', restoreOwns, storeDown, gc }
+const FAKE_CAP = ([files, app]) => {
+  const ss = sessionStorage, load = (k, d) => { try { const v = ss.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const F = window.__files = load('__fakeFiles', files || {});
+  const A = window.__app = load('__fakeApp', Object.assign({ owned: false, price: '$4.99', buy: 'bought', restoreOwns: false, storeDown: false, gc: true, sent: [], haptics: [], buys: 0 }, app || {}));
+  const keep = () => { ss.setItem('__fakeFiles', JSON.stringify(F)); ss.setItem('__fakeApp', JSON.stringify(A)); };
   window.__fsLog = [];
-  const F = window.__files, key = o => (o.directory || '') + ':' + o.path;
+  const key = o => (o.directory || '') + ':' + o.path;
   const fail = m => Promise.reject(new Error(m));
+  const ok = v => { keep(); return Promise.resolve(v); };
   window.Capacitor = {
     isNativePlatform: () => true, getPlatform: () => 'ios',
     nativePromise(plugin, method, o) {
+      o = o || {};
+      if (plugin === 'IslamDunk') {
+        if (A.storeDown && /^store/.test(method)) return fail('StoreKit unavailable');
+        if (method === 'storeStatus') return ok({ owned: A.owned, price: A.price });
+        if (method === 'storeBuy') { A.buys++; if (A.buy === 'bought') A.owned = true; return ok({ owned: A.owned, outcome: A.buy }); }
+        if (method === 'storeRestore') { if (A.restoreOwns) A.owned = true; return ok({ owned: A.owned }); }
+        if (method === 'storeReceipt') return ok(A.owned ? { jws: 'fake.jws.token' } : {});
+        if (method === 'gcAuth') return ok({ on: A.gc });
+        if (method === 'gcUnlock') { A.sent.push(...o.ids); return ok({ sent: o.ids.length }); }
+        if (method === 'gcShow') return ok({ shown: A.gc });
+        if (method === 'haptic') { A.haptics.push(o.kind); return ok({}); }
+        return fail('no method ' + method);
+      }
       window.__fsLog.push(method + ' ' + (o.path || o.from + '>' + o.to));
       if (plugin !== 'Filesystem') return fail('no plugin ' + plugin);
       if (method === 'readFile') return key(o) in F ? Promise.resolve({ data: F[key(o)] }) : fail('File does not exist');
-      if (method === 'writeFile') { F[key(o)] = o.data; return Promise.resolve({ uri: o.path }); }
+      if (method === 'writeFile') { F[key(o)] = o.data; return ok({ uri: o.path }); }
       if (method === 'rename' || method === 'copy') {
         const a = (o.directory || '') + ':' + o.from, b = (o.toDirectory || o.directory || '') + ':' + o.to;
-        if (!(a in F)) return fail('File does not exist'); F[b] = F[a]; if (method === 'rename') delete F[a]; return Promise.resolve({});
+        if (!(a in F)) return fail('File does not exist'); F[b] = F[a]; if (method === 'rename') delete F[a]; return ok({});
       }
       return fail('no method ' + method);
     },
@@ -47,7 +66,7 @@ const WEBKIT = process.argv.includes('--browser') && process.argv[process.argv.i
 console.log('iOS page tests in ' + (WEBKIT ? 'WebKit' : 'Chromium'));
 const browser = WEBKIT ? await webkit.launch() : await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const results = [];
-async function open({ capacitor = true, files = null, storage = null } = {}) {
+async function open({ capacitor = true, files = null, storage = null, app = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
   await ctx.route('**/*', r => {
@@ -56,7 +75,7 @@ async function open({ capacitor = true, files = null, storage = null } = {}) {
     return r.abort();
   });
   if (storage) await ctx.addInitScript(s => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); } }, storage);
-  if (capacitor) await ctx.addInitScript(FAKE_CAP, files);
+  if (capacitor) await ctx.addInitScript(FAKE_CAP, [files, app]);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://ios.local/?nowelcome=1');
@@ -84,7 +103,7 @@ await test('no-capacitor', async () => {
 await test('first-start', async () => {
   const { ctx, p, errs } = await open();
   const n = await p.evaluate(() => ({ platform: islamDunkNative.platform, edition: islamDunkNative.edition, store: islamDunkNative.storeBuild }));
-  must(n.platform === 'ios' && n.edition === 'full' && n.store === '', JSON.stringify(n));
+  must(n.platform === 'ios' && n.edition === 'demo' && n.store === 'appstore', JSON.stringify(n));   // (a new install: the free game)
   await p.evaluate(() => localStorage.setItem('islamdunk.test', 'hello'));
   await sleep(600);
   const f = await files(p), s = saveOf(f), log = await p.evaluate(() => window.__fsLog);
@@ -153,6 +172,102 @@ await test('background', async () => {
   const s = saveOf(await files(p));
   must(s && s.items['islamdunk.bg'] === 'now', 'not written on going to the background');
   noErrors(errs); await ctx.close();
+});
+
+// ---- the free game and the unlock (docs/plans/app-store.md, step 4)
+const title = p => p.waitForFunction(() => typeof Game !== 'undefined' && Game.screen === 'title', null, { timeout: 30000 });
+const wall = p => p.evaluate(() => { demoWall('Online'); const c = Game.confirm; Game.confirm = null; return c && { title: c.title, text: c.text, yes: c.yes && c.yes[0] }; });
+
+await test('free-game', async () => {
+  const { ctx, p, errs } = await open();
+  await title(p);
+  const r = await p.evaluate(() => ({ demo: DEMO, ed: islamDunkNative.edition, price: islamDunkNative.price, locked: TITLE_MENU().some(e => e.locked || (e.sub || []).some(x => x.locked)) }));
+  must(r.demo && r.ed === 'demo' && r.price === '$4.99' && r.locked, JSON.stringify(r));
+  const w = await wall(p);
+  must(w.yes === 'Unlock for $4.99' && !/computer|demo|Steam/i.test(w.text + w.yes), 'the card: ' + JSON.stringify(w));
+  const msgs = await p.evaluate(() => [Pass.message('needpass'), Pass.message('hostpass'), Pass.message('mypass')].join(' | '));
+  must(!/Steam/.test(msgs), 'Steam named in the app: ' + msgs);
+  noErrors(errs); await ctx.close();
+  return w.yes;
+});
+
+await test('unlock', async () => {
+  const { ctx, p, errs } = await open();
+  await title(p);
+  await p.evaluate(() => localStorage.setItem('islamdunk.before', 'kept'));
+  // Get the full game: Apple's sheet (faked as bought), the save written, the game starts again as the full game
+  await Promise.all([p.waitForEvent('load'), p.evaluate(() => demoStore())]);
+  await p.waitForFunction(() => typeof Game !== 'undefined' && !!Game.screen, null, { timeout: 30000 });
+  await sleep(1600);
+  const r = await p.evaluate(() => ({ demo: DEMO, ed: islamDunkNative.edition, kept: localStorage.getItem('islamdunk.before'), toast: Game.toastMsg, buys: window.__app.buys }));
+  must(!r.demo && r.ed === 'full' && r.kept === 'kept' && r.buys === 1 && /unlocked/.test(r.toast || ''), JSON.stringify(r));
+  noErrors(errs); await ctx.close();
+});
+
+await test('buy-cancelled', async () => {
+  const { ctx, p, errs } = await open({ app: { buy: 'cancelled' } });
+  await title(p);
+  await p.evaluate(() => demoStore()); await sleep(500);
+  const r = await p.evaluate(() => ({ ed: islamDunkNative.edition, demo: DEMO, screen: Game.screen }));
+  must(r.ed === 'demo' && r.demo && r.screen === 'title', JSON.stringify(r));
+  noErrors(errs); await ctx.close();
+});
+
+await test('owned', async () => {
+  // bought earlier: the full game from the first frame; StoreKit down later: the last answer is kept
+  const a = await open({ app: { owned: true } });
+  const r = await a.p.evaluate(() => ({ demo: DEMO, ed: islamDunkNative.edition }));
+  must(!r.demo && r.ed === 'full', JSON.stringify(r));
+  await sleep(500);
+  const f = await files(a.p); noErrors(a.errs); await a.ctx.close();
+  const b = await open({ files: f, app: { owned: true, storeDown: true } });
+  const q = await b.p.evaluate(() => ({ demo: DEMO, ed: islamDunkNative.edition }));
+  must(!q.demo && q.ed === 'full', 'StoreKit down, owned before: ' + JSON.stringify(q));
+  noErrors(b.errs); await b.ctx.close();
+});
+
+await test('restore-purchase', async () => {
+  // nothing to restore: said so, still the free game; then a purchase made on another device: restored and unlocked
+  const { ctx, p, errs } = await open();
+  await title(p);
+  const rows = await p.evaluate(() => ({ acct: (SET_GROUPS.find(g => g.name === 'Account') || {}).labels, vib: SET_ITEMS.some(s => s.label === 'Vibration'), cvib: SET_ITEMS.some(s => s.label === 'Controller vibration') }));
+  must(rows.acct && rows.acct.join() === 'Restore purchases,Game Center' && rows.vib && !rows.cvib, JSON.stringify(rows));
+  const none = await p.evaluate(() => islamDunkNative.restore());
+  must(none === false && await p.evaluate(() => DEMO), 'restored with nothing bought');
+  await p.evaluate(() => { const A = JSON.parse(sessionStorage.getItem('__fakeApp')); A.restoreOwns = true; sessionStorage.setItem('__fakeApp', JSON.stringify(A)); window.__app.restoreOwns = true; });
+  await Promise.all([p.waitForEvent('load'), p.evaluate(() => SET_ITEMS.find(s => s.label === 'Restore purchases').step())]);
+  await p.waitForFunction(() => typeof Game !== 'undefined' && !!Game.screen, null, { timeout: 30000 });
+  const r = await p.evaluate(() => ({ demo: DEMO, ed: islamDunkNative.edition, row: SET_ITEMS.find(s => s.label === 'Restore purchases').get() }));
+  must(!r.demo && r.ed === 'full' && r.row === 'Full game', JSON.stringify(r));
+  noErrors(errs); await ctx.close();
+});
+
+// ---- Game Center and haptics (step 6)
+await test('game-center', async () => {
+  const { ctx, p, errs } = await open({ app: { owned: true } });
+  await title(p); await sleep(400);
+  const a = await p.evaluate(() => {
+    const first = ACHIEVEMENTS[0], second = ACHIEVEMENTS.find(x => x.id !== first.id && x.api);
+    Ach.unlock(second.id);
+    return { api: second.api, sent: window.__app.sent.slice(), haptics: window.__app.haptics.slice() };
+  });
+  await sleep(200);
+  const b = await p.evaluate(() => ({ sent: window.__app.sent.slice(), haptics: window.__app.haptics.slice(), row: SET_ITEMS.find(s => s.label === 'Game Center').get() }));
+  must(b.sent.includes(a.api), 'not sent to Game Center: ' + JSON.stringify(b.sent));
+  must(b.haptics.includes('success'), 'no tap on the achievement: ' + JSON.stringify(b.haptics));
+  must(b.row === 'Achievements', 'the Game Center row: ' + b.row);
+  // a dunk in a match taps the phone; with Vibration off, nothing
+  const h = await p.evaluate(() => {
+    newMatch(TEAMS[0], TEAMS[1], { humans: [{ team: 0, slot: 0, pad: 0 }] }); M.attract = false;
+    const n0 = window.__app.haptics.length; SFX.slam(); const on = window.__app.haptics.slice(n0);
+    SETTINGS.vibration = false; const n1 = window.__app.haptics.length; SFX.slam(); const off = window.__app.haptics.length - n1; SETTINGS.vibration = true;
+    return { on, off };
+  });
+  await sleep(100);
+  const hh = await p.evaluate(() => window.__app.haptics.slice(-3));
+  must(hh.includes('heavy'), 'no tap on a dunk: ' + JSON.stringify(hh));
+  noErrors(errs); await ctx.close();
+  return 'sent ' + a.api;
 });
 
 await browser.close();
