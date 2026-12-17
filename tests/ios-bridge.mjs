@@ -6,12 +6,14 @@
 //   backup         one backup a session, of a good file only; a damaged file falls back to .bak and is kept as .broken
 //   standalone     the app is never told to Add to Home Screen (no tip, no sheet, fullscreen button hidden)
 //   background     the app leaving the screen writes at once (no 300 ms wait)
+//   other-stores   no screen (the phone audit's setups, free and full game) draws Steam, Google Play and the like (2.3.10)
 //   font           the display face comes from the page itself: drawn offline, nothing asked of Google Fonts
 // Every case also fails on any page error. node tests/ios-bridge.mjs [--browser webkit]
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCREENS } from './phone-audit.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = path.join(ROOT, 'dist/ios/index.html');
 if (!fs.existsSync(PAGE)) { console.error('no dist/ios/index.html: run npx vite build --mode ios'); process.exit(1); }
@@ -254,6 +256,23 @@ await test('font', async () => {
   must(!asked.some(u => /fonts\.(googleapis|gstatic)\.com/.test(u)), 'asked Google Fonts: ' + asked.join(', '));
   noErrors(errs); await ctx.close();
   return 'loaded';
+});
+
+await test('other-stores', async () => {
+  const BAD = /\b(steam|steampowered|google play|android|itch\.io|xbox store|windows|macos)\b/i, hits = [];
+  for (const owned of [false, true]) {
+    const { ctx, p, errs } = await open({ app: { owned } });
+    await p.evaluate(() => { const P = CanvasRenderingContext2D.prototype; window.__said = new Set();
+      for (const n of ['fillText', 'strokeText']) { const f = P[n]; P[n] = function (t) { if (this.canvas && this.canvas.id === 'game') window.__said.add(String(t)); return f.apply(this, arguments); }; } });
+    for (const [name, js] of SCREENS) {
+      await p.evaluate(js => { window.__said.clear(); try { (0, eval)(js); } catch (e) {} }, js);
+      await sleep(120);
+      for (const t of await p.evaluate(() => [...window.__said])) if (BAD.test(t)) hits.push((owned ? 'full' : 'free') + ' ' + name + ': ' + t);
+    }
+    await ctx.close();
+  }
+  must(!hits.length, [...new Set(hits)].slice(0, 12).join(' | '));
+  return SCREENS.length * 2 + ' screens';
 });
 
 await test('game-center', async () => {

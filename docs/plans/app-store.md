@@ -150,8 +150,8 @@ safer than switching in place; the save is flushed first). `src/core/demo.js` wo
 "FREE", no store links); Settings → Account has Restore purchases. Product id `com.masaajidgames.islamdunk.fullgame`,
 $4.99 placeholder, Family Sharing on, in `ios/App/IslamDunk.storekit` (the scheme uses it, so the Simulator and Xcode
 can buy without App Store Connect). `IOS_MODEL` in the bridge is the A1/paid switch. `tests/ios-bridge.mjs` covers the
-free game, buying, cancelling, owning (and StoreKit being down), Restore. Not yet: the "no Steam text on any iOS
-screen" check.
+free game, buying, cancelling, owning (and StoreKit being down), Restore, and that none of the phone audit's
+screens, free or full, draws Steam, Google Play, Android, Windows and the like.
 
 ### 5. Online play in the app (A4)
 
