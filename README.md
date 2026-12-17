@@ -117,6 +117,7 @@ the same single-file game, bundled, never loaded from the web.
 | `npm run build:ios` | `dist/ios/` (the page, with the iOS save bridge `ios/web-bridge.js`), then `cap sync ios` into the Xcode project. The Capacitor CLI needs Node 24. |
 | `npm run test:ios` | The app's page with a fake Capacitor file system: the save file, its backup, a wiped web view restored. `--browser webkit` for Safari's engine. |
 | `npm run ios:assets` | The app icon and launch screen, drawn by the game's logo code. |
+| `npm run ios:shots` | App Store screenshot drafts (iPhone 6.9" and iPad 13") in `release/appstore/shots/`. |
 | `node tests/run.mjs --browser webkit --only ...` | Game tests in Safari's engine. |
 
 Building needs Xcode 26 on a Mac, or the `ios` workflow (`.github/workflows/ios.yml`): it builds the app unsigned on a

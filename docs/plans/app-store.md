@@ -78,7 +78,7 @@ Each step leaves the web, desktop and Steam builds working, as in the Steam plan
 
 Apple Developer Program enrollment (A2), then in App Store Connect: the app record (bundle ID, e.g.
 `com.masaajidgames.islamdunk`), the paid-apps agreement, tax and bank details (needed before any in-app purchase can
-be sold or even tested in TestFlight), the non-consumable product (`full_game`), Game Center enabled, and an App Store
+be sold or even tested in TestFlight), the non-consumable product (`com.masaajidgames.islamdunk.fullgame`), Game Center enabled, and an App Store
 Connect API key for CI. A privacy policy page (can live on the locked Pages site, S9).
 
 **Done when** the app record exists, the agreement is active, and the API key and certificates are stored as GitHub
@@ -142,11 +142,22 @@ the Steam choice for borrowers).
 **Done when** a sandbox tester buys, restores on a second device, and a refunded purchase locks again on the next
 start; a test checks the iOS edition contains no "Steam", "steampowered" or "Google Play" text.
 
+**Built (17 Dec), needs a device and the owner's accounts to finish.** `ios/App/App/IslamDunkPlugin.swift` (StoreKit 2:
+status, buy, restore with `AppStore.sync`, the signed transaction; `Transaction.updates` for Ask to Buy, refunds and
+other devices) registered by `GameViewController.swift`. The bridge (`ios/web-bridge.js`) asks StoreKit for the
+edition at start (4 s at most, then the last answer it cached), and a purchase reloads into the full game (simpler and
+safer than switching in place; the save is flushed first). `src/core/demo.js` words it for iOS ("Unlock for $4.99",
+"FREE", no store links); Settings → Account has Restore purchases. Product id `com.masaajidgames.islamdunk.fullgame`,
+$4.99 placeholder, Family Sharing on, in `ios/App/IslamDunk.storekit` (the scheme uses it, so the Simulator and Xcode
+can buy without App Store Connect). `IOS_MODEL` in the bridge is the A1/paid switch. `tests/ios-bridge.mjs` covers the
+free game, buying, cancelling, owning (and StoreKit being down), Restore. Not yet: the "no Steam text on any iOS
+screen" check.
+
 ### 5. Online play in the app (A4)
 
 - Origins: add the app's origin (`capacitor://localhost`) to the Worker's `ALLOWED_ORIGINS` and to Firebase Auth's
   authorized domains.
-- The pass: `POST /pass` gains `s: 'appstore'`: the app sends its StoreKit 2 signed transaction for `full_game`; the
+- The pass: `POST /pass` gains `s: 'appstore'`: the app sends its StoreKit 2 signed transaction for the full game; the
   Worker checks Apple's signature chain (or asks the App Store Server API), and signs the same Ed25519 pass. The pass
   check in `src/online/pass.js` and the host/guest checks need no change; the messages name the right store
   ("Checking with the App Store...").
@@ -157,6 +168,16 @@ start; a test checks the iOS edition contains no "Steam", "steampowered" or "Goo
 **Done when** an iPhone plays a Steam build (with a pass) and a second iPhone online, a free-tier copy is turned
 away, and `worker/ice/test/pass.test.mjs` covers App Store passes (good, revoked, wrong product, forged).
 
+**Built (17 Dec).** `worker/ice/src/appstore.js` checks the signed transaction offline (no Apple API key): chain to Apple
+Root CA G3 pinned by fingerprint, Apple's marker extensions, each certificate signing the next, the leaf signing the
+JWS; then bundle id, product id, not revoked, Production (or Sandbox for TestFlight while `APPSTORE_SANDBOX = "1"`).
+The pass tag comes from the original transaction id. `/pass` now answers allowed origins with CORS, and
+`capacitor://localhost` is in `ALLOWED_ORIGINS` (the app posts text/plain: no preflight). Tests:
+`worker/ice/test/appstore.test.mjs` with a fake chain (good, Sandbox, revoked, wrong product and app, forged chain,
+alg none, wrong key). The pinned fingerprint should be checked once against Apple's certificate download (this
+environment can't reach apple.com). Owner: deploy the Worker, add `capacitor://localhost` to Firebase Auth's
+authorized domains. Not yet tried: WebRTC on a device.
+
 ### 6. Native touches: Game Center, haptics, controllers
 
 Game Center sign-in (quietly, never blocking), achievements mirrored by ID like `steam-link.js` (IDs from the API
@@ -166,6 +187,13 @@ menus already work; check an Xbox and a PlayStation pad on a device, and the Hom
 
 **Done when** an achievement unlocks in Game Center from TestFlight, haptics fire and respect the setting, a pad plays
 a full match.
+
+**Built (17 Dec).** `src/core/ios-link.js`: quiet Game Center sign-in, every achievement mirrored by its `api` name
+(the same ids as Steam; the App Store Connect list can come from `npm run steam:achievements`), earned ones re-sent at
+start, Settings → Account → Game Center opens the achievements screen. Haptics (heavy on dunks, medium on blocks and
+the buzzer, light on threes, success on an achievement) behind the Vibration setting, human players only. The
+Game Center entitlement is in `ios/App/App/App.entitlements`. The page also carries the Lilita One font now (no
+request to Google Fonts: offline it was the system font, and it's a third party for the privacy label).
 
 ### 7. Build and upload from CI
 
@@ -229,6 +257,11 @@ privacy answers, the age rating, the AI disclosure in the same honest words as S
 a 30 s app preview from the highlight recorder.
 
 **Done when** the owner approves the kit and it's in `docs/app-store/`.
+
+**Screenshots drafted (17 Dec).** `npm run ios:shots` (`tools/appstore-shots.mjs`) draws 8 screens at iPhone 6.9"
+(2868×1320) and iPad 13" (2752×2064) from the iOS page as an owner sees it: a dunk with the touch controls, the
+career gym, the title, team select, the story, tournament, Dunk Lab, league. Drafts go to `release/appstore/shots/`
+(outside git) with a contact sheet; the owner picks. On iPad the 16:9 game sits in bars top and bottom.
 
 ### 10. TestFlight, review, release
 

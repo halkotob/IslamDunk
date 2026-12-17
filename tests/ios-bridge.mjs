@@ -6,6 +6,7 @@
 //   backup         one backup a session, of a good file only; a damaged file falls back to .bak and is kept as .broken
 //   standalone     the app is never told to Add to Home Screen (no tip, no sheet, fullscreen button hidden)
 //   background     the app leaving the screen writes at once (no 300 ms wait)
+//   font           the display face comes from the page itself: drawn offline, nothing asked of Google Fonts
 // Every case also fails on any page error. node tests/ios-bridge.mjs [--browser webkit]
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -244,6 +245,17 @@ await test('restore-purchase', async () => {
 });
 
 // ---- Game Center and haptics (step 6)
+await test('font', async () => {
+  const { ctx, p, errs } = await open();
+  const asked = [];
+  p.on('request', r => { if (!/^(http:\/\/ios\.local|capacitor:|data:)/.test(r.url())) asked.push(r.url()); });
+  await p.waitForFunction(() => document.fonts.check('40px "Lilita One"') && [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Lilita One' && f.status === 'loaded'), null, { timeout: 10000 });
+  await sleep(1500);
+  must(!asked.some(u => /fonts\.(googleapis|gstatic)\.com/.test(u)), 'asked Google Fonts: ' + asked.join(', '));
+  noErrors(errs); await ctx.close();
+  return 'loaded';
+});
+
 await test('game-center', async () => {
   const { ctx, p, errs } = await open({ app: { owned: true } });
   await title(p); await sleep(400);

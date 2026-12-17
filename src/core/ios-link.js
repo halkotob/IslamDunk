@@ -7,8 +7,11 @@
 //   * Haptics: the phone itself taps on dunks, blocks, big makes and the buzzer (the moments controllers rumble on,
 //     src/core/gamepad.js), and on an achievement, behind the same Vibration setting.
 //   * After an unlock the game starts again; a toast says the full game is unlocked.
+//   * The display face is in the page (tools/vite-plugin-islamdunk.js): no fetch from Google Fonts.
 const IOS_APP = (() => { try { const n = window.islamDunkNative; return n && n.platform === 'ios' ? n : null; } catch (e) { return null; } })();
 if (IOS_APP) {
+  // ---- the font is already in the page: just wait for it (render/visuals-v76.js would fetch it)
+  if (typeof loadDisplayFont === 'function') loadDisplayFont = () => document.fonts.load('70px "Lilita One"').then(() => { _txt.clear(); }, () => {});
   // ---- Game Center
   const GC = { on: false };
   const gcSend = ids => {

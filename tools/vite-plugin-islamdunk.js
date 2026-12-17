@@ -38,8 +38,15 @@ export function pageHtml(root, { electron = false, ios = false } = {}) {
     const tag = '<script>\n' + PLACEHOLDER + '</script>';
     if (!shell.includes(tag)) throw new Error('web/index.html: the game script tag changed; update the iOS build');
     const bridge = fs.readFileSync(path.join(root, 'ios/web-bridge.js'), 'utf8');
+    // the display face in the page (the web build fetches it from Google Fonts: offline on a phone that's the system
+    // font, and it's a request to a third party the App Store privacy details would have to declare)
+    const pre = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
+    if (!shell.includes(pre)) throw new Error('web/index.html: the font preconnect lines changed; update the iOS build');
+    const woff2 = fs.readFileSync(path.join(root, 'node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2')).toString('base64');
+    const face = '<style>/* Lilita One, Copyright (c) 2011 Juan Montoreano, SIL Open Font License 1.1 (@fontsource/lilita-one) */\n' +
+      "@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(data:font/woff2;base64," + woff2 + ") format('woff2')}</style>";
     // the game as text, then the bridge that starts it (it must come after the text it reads)
-    return shell.replace(tag, () => '<script type="text/plain" id="islamdunk-game">\n' + gameScript(root) + '</script>\n<script>\n' + bridge + '</script>');
+    return shell.replace(pre, () => face).replace(tag, () => '<script type="text/plain" id="islamdunk-game">\n' + gameScript(root) + '</script>\n<script>\n' + bridge + '</script>');
   }
   let html = shell.replace(PLACEHOLDER, () => gameScript(root));
   if (electron) {
