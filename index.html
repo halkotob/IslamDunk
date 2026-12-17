@@ -3368,7 +3368,7 @@ function pressing(x, y, w, h) { return ptIn(Input.touch, x, y, w, h); }
 //     its taps were 240 px to the left of what you saw).
 // Colours, bevel and fonts as before.
 const MENU_ROW_CSS = 40, MENU_TEXT_CSS = [16, 18, 20], MENU_FLOOR_CSS = 14, MENU_MARGIN = 24;
-const MenuFit = { lists: {}, first: {}, seen: {}, areas: [], drag: null };
+const MenuFit = { lists: {}, first: {}, seen: {}, areas: [], drag: null, edge: {} };   // (edge: key -> the right edge a list's ▲ ▼ must stay inside: its panel)
 function menuCssK(g) {                                      // CSS px per game px, from the transform (W is 960 inside a narrow column)
   try { const T = (g || ctx).getTransform(), w = canvas.getBoundingClientRect().width; return w > 0 && canvas.width ? Math.hypot(T.a, T.b) * w / canvas.width : 1; } catch (e) { return 1; }
 }
@@ -3452,7 +3452,8 @@ function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true,
   }
   // more above / below: ▲ ▼ at the list's right edge (a tap pages)
   if (scroll) {
-    const cx = x + w + Math.min(34, (W - x - w) / 2), cs = Math.max(16, MENU_FLOOR_CSS / k), tap = Math.max(36, 44 / k);
+    const cs = Math.max(16, MENU_FLOOR_CSS / k), tap = Math.max(36, 44 / k), edge = MenuFit.edge[key];
+    const cx = Math.min(x + w + Math.min(34, (W - x - w) / 2), edge != null ? edge - cs * 0.75 : Infinity);   // (9.42.0: inside its panel)
     const cue = (up, cy, on) => {
       g.save(); g.globalAlpha *= on ? 0.95 : 0.25; g.fillStyle = '#f2cf6b'; g.font = `${cs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(up ? '▲' : '▼', cx, cy); g.textBaseline = 'alphabetic'; g.restore();
@@ -28245,7 +28246,9 @@ drawHub = function (g) {
   }
   // ---- the four entries
   panel(g, 336, 84, 290, 440, false);
-  drawMenuStack(g, 'hub', hubExtra([]), 168, TT ? 64 : 56, 262);
+  // (9.42.0: when the list scrolls (a small screen), it narrows so its ▲ ▼ fit between it and the panel's edge)
+  const hl = MenuFit.lists['hub:p'], hs = !!(hl && hl.vis < hl.n); MenuFit.edge['hub:p'] = 336 + 290;
+  drawMenuStack(g, 'hub', hubExtra([]), 168, TT ? 64 : 56, hs ? 226 : 262);
   // ---- the next event
   const N = storyNextText();
   g.font = `12px ${FONT}`; const hp = px(g); g.font = `17px ${FONT}`; const np = px(g); g.font = `13px ${BODY}`; const sp = px(g);

@@ -66,7 +66,9 @@ drawHub = function (g) {
   }
   // ---- the four entries
   panel(g, 336, 84, 290, 440, false);
-  drawMenuStack(g, 'hub', hubExtra([]), 168, TT ? 64 : 56, 262);
+  // (9.42.0: when the list scrolls (a small screen), it narrows so its ▲ ▼ fit between it and the panel's edge)
+  const hl = MenuFit.lists['hub:p'], hs = !!(hl && hl.vis < hl.n); MenuFit.edge['hub:p'] = 336 + 290;
+  drawMenuStack(g, 'hub', hubExtra([]), 168, TT ? 64 : 56, hs ? 226 : 262);
   // ---- the next event
   const N = storyNextText();
   g.font = `12px ${FONT}`; const hp = px(g); g.font = `17px ${FONT}`; const np = px(g); g.font = `13px ${BODY}`; const sp = px(g);
