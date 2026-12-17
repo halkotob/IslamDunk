@@ -1,6 +1,6 @@
 # Changelog
 
-## 9.39.0: safer desktop saves, a security policy, Electron 45, the store kit's text
+## 9.41.0: safer desktop saves, a security policy, Electron 45, the store kit's text
 - **Desktop saves** (follow-up ST8): a save written by a newer version of the game (say, Steam Cloud from a computer
   that updated first) is no longer overwritten by an older copy. That copy says so, and plays on without saving
   until it's updated. If writing the save fails (a full disk), the game tries again, says so if it keeps failing,
@@ -17,6 +17,128 @@
   tags, features and system requirements (`docs/steam/store/store-page.md`). Also `npm run steam:shots`, which
   takes 1920×1080 screenshots of the real game: a dunk, a Hikmah challenge, the story, the online lobby and more.
 - **Release checklist** (step 8): `docs/steam/release.md`, from accounts to the Release button, with Valve's waits.
+## 9.40.0: menus fit every screen, and every row is easy to hit
+Playtesters said the menus were bulky, hard to press, and sometimes ran off the screen.
+
+**Before.** On a phone, a menu row was 16.7 CSS px tall at 667×300, and its words 11 px, only because phones raise
+small text as it's drawn. Every list drew 36 game px rows at a fixed width and spacing, with no check against the
+screen. The phone audit didn't notice, because it checks a control's tap area, which 9.17.7 had grown, not the row
+you see.
+
+**Now** (`drawMenuList`, `src/screens/menus.js`, so the title, its submenus, Settings and every Settings group, the
+career hub, pause, Online, minis, profile, tournament setup, Barakah Run and Fun modes all get it):
+- **Size:**
+  - Every row is at least 40 CSS px tall.
+  - Its words are at least 16 CSS px, or 18 and 20 at Large and Larger text on a phone.
+  - Desktop already met this, so it keeps today's rows: at 1280×720 every list's rows are where they were (checked
+    rectangle by rectangle), except the profile fix below.
+- **Height:**
+  - Rows close up to fit between the top of the list and the bottom margin.
+  - When even 40 px rows don't fit, the list scrolls. The selected row stays in view (keys and pad as before), ▲ ▼
+    at the list's side show there's more and page when tapped, and a touch drag scrolls the list.
+  - On a list that scrolls, a touch waits to see whether it's a drag or a tap (`src/screens/v940-menu-fit.js`). A
+    tap still picks the row under your finger, through the 9.17.7 tap logic.
+  - **At 667×300 the title shows 3 of its 6 rows and scrolls.** Most lists on that phone do: 18 of them. That's what
+    40 px rows cost on a 300 px screen; the flattening brief is where the title gets shorter.
+- **Width:**
+  - A pill is at most the screen less 24 px a side.
+  - A label too long for its pill shrinks down to 14 CSS px, then ends with "…".
+  - The demo's "· full game" is now a badge on the row, not part of the label.
+- **Fixed on the way:**
+  - The profile draws its list 240 px to the right, but its tap areas stayed where the list would have been, so
+    tapping a row you could see did nothing, on desktop too. Taps now follow the list wherever a screen draws it.
+  - Pause: "Settings: sound, display, accessibility" ran out of its pill.
+  - Pause: the greyed-out timeout row now follows the rows.
+  - Pause: "Press F for fullscreen" sits under the list and only shows on keyboards.
+  - Profile, Fun modes and the Settings groups end their lists above the panel or help line under them.
+
+The colours, bevel and fonts are as before; a restyle is the designer's.
+
+**The numbers.** New audit, `tests/menu-fit.mjs`, covering every list at 568×320, 667×300, 750×342, 844×390,
+1280×800 (Steam Deck) and 1280×720, at Normal and Large text, plus the demo. The worst cases are in it: Online with
+"Reopen lobby", each Settings group, the demo's locked rows, the career hub.
+
+| 667×300, Normal text | before | after |
+|---|---|---|
+| Smallest row | 16.7 CSS px | 40 |
+| Smallest words in a row | 11 CSS px | 14 (a long label at the floor; most are 16) |
+| Rows clipped off the screen | 0 | 0 |
+| Labels out of their pill | 1 | 0 |
+| Taps that miss the row you see | 6 (profile) | 0 |
+| Rows with other text drawn over them | 1 | 0 |
+| Lists that scroll | 0 | 18 |
+
+- **Other phones, smallest row before:** 17.8 px at 568×320, 19 at 750×342, 21.7 at 844×390. After: 40 at every
+  size, with nothing clipped, overflowing, missed or covered.
+- **Steam Deck and desktop:** 40 px before and after. The profile's 6 missed taps are fixed there too.
+
+**Before and after at 667×300:**
+
+![title](docs/review/img/menus-940/title-667x300.jpg)
+![Quick Play](docs/review/img/menus-940/quick-play-667x300.jpg)
+![Settings: Game](docs/review/img/menus-940/settings-game-667x300.jpg)
+![Settings: Controls & camera](docs/review/img/menus-940/settings-controls-667x300.jpg)
+![pause](docs/review/img/menus-940/pause-667x300.jpg)
+![profile](docs/review/img/menus-940/profile-667x300.jpg)
+![online](docs/review/img/menus-940/online-667x300.jpg)
+![career hub](docs/review/img/menus-940/career-hub-667x300.jpg)
+![demo: Play a game](docs/review/img/menus-940/demo-play-a-game-667x300.jpg)
+
+**Tests:**
+- **`menu-fit`** (fast tier: 667×300, Normal and Large, and the demo) and **`menu-fit-all`** (full tier: all six
+  sizes). For every screen, size and text setting they check that:
+  - each row lies on the screen, or its list says it scrolls;
+  - every word drawn in a row fits its pill;
+  - a tap at the centre of the row you see picks that row;
+  - no other text is drawn over a row;
+  - rows are at least 40 CSS px tall and words at least 14 CSS px.
+- **`menu-scroll`:** real touches on the title at 667×300. A drag scrolls it and selects nothing, a tap picks the row
+  under the finger, and ▼ pages.
+- **Updated:** `tap-targets` (finds the title's rows by their tag, and counts the list's rows, not those in view)
+  and `steam-demo` (the locked rows' badge).
+
+## 9.39.1: the tutorial's camera stays on the basket the lesson is about
+Playtesters said the tutorial camera locked onto the wrong basket. Two causes, both measured:
+- **Defend, Steal and Block were set up at the wrong end.** You stood at the right end (x 900–1010) while the man
+  with the ball attacked the left basket (x 72). In Block he shot from about 900 units away, and the camera swung
+  186 units after the ball.
+- **Every step left the other players at the far end** (x 200–260). The camera keeps everyone in frame, so it
+  zoomed out to 0.65–0.85 (a match is 1.52–1.72) and slid away from the lesson.
+
+**The fix** (`src/screens/tutorial.js`):
+- **The defense lessons are at the end you defend**, mirrored from where they were, with you between him and the
+  rim, as the card says: Defend at x 340, Steal 360, Block 310.
+  - In Defend he drives at the rim first, then back out.
+  - In Block he shoots at the basket behind you.
+- **The other players wait on the sidelines**, level with the middle of the lesson and off its path.
+- **When a step sets up, the camera cuts to it** rather than panning across the court.
+- Dribble moves and Pass start nearer the basket you attack.
+
+Unchanged: the text, the order of the steps, what completes each one, the controls, achievements (still off in the
+tutorial), the career story's lessons and the match camera.
+
+**Before → after.** Each figure is the share of frames with the lesson's basket in view, with every step played by
+script; all four players were in frame 100% of the time both before and after.
+
+| Step | 667×300 | 960×540 |
+|---|---|---|
+| Dribble moves | 28% → 100% | 30% → 100% |
+| Defend | 1% → 100% | 31% → 100% |
+| Steal | 0% → 100% | 0% → 100% |
+| Block | 25% → 100% | 89% → 100% |
+| Shoot, Dunk, Layup, Pass | 100% → 100% | 100% → 100% |
+
+- **Block, where his shot goes:** the far basket → the basket behind you.
+- **Block, how far the camera moves when he shoots:** 186 → 136 units at 667×300; under 150 at both sizes.
+- **Zoom in the offense steps:** at least 0.65–0.85 → at least 1.0–1.3.
+- **Standing still for 5 seconds in each step:** 100% everywhere after. Before, it was 0–14% in Dribble moves,
+  Defend, Steal, Dunk and Pass.
+- Move and Sprint teach no basket, so only the players are checked there. The camera follows you as it should.
+
+**New test `tutorial-cam`** (fast tier, `tests/tutorial-cam.mjs`; `node tests/tutorial-cam.mjs` prints the table).
+It plays every step at 667×300 and 960×540, both scripted and standing still. It checks that the lesson's basket is
+in view at least 90% of the time and everyone is in frame, that his shot goes to the basket nearest you, and that
+the camera moves less than 150 units in Block. On the old code it fails in five steps.
 
 ## 9.38.0: online passes (owners-only online, ready to switch on)
 Only people who own the game will play online, across stores (docs/plans/steam.md S5, step 4). Everything is built

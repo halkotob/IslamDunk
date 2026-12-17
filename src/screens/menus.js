@@ -15,43 +15,121 @@ function ptIn(pt, x, y, w, h) { if (!pt) return false; const X = x + (Game.ox ||
 function hovering(x, y, w, h) { return Input.mouse.on && ptIn(Input.mouse, x, y, w, h); }
 function pressing(x, y, w, h) { return ptIn(Input.touch, x, y, w, h); }
 // items: [{ label, badge?, sub?, value? }]
-function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true, width = 320) {
-  items.forEach((it, i) => {
-    const yy = y + i * gap, w = width, h = Math.min(36, gap - 4), x = W / 2 - w / 2, top = yy - h / 2 - 7;
-    const hov = active && hovering(x, top, w, h), pr = active && pressing(x, top, w, h);
+// v9.40.0: every list fits the screen it's on, and every row is big enough to see and hit (the brief's numbers):
+//   - a row is at least MENU_ROW_CSS CSS px tall and its words at least MENU_TEXT_CSS (16; 18 and 20 at Large and Larger
+//     on a phone). Converted with the canvas's scale, so a desktop window (a game px is a CSS px or more) keeps
+//     today's 36 px rows and 18 px words, and a phone (0.55 CSS px a game px at 667x300) gets rows ~72 game px tall.
+//   - the height: rows close up to fit between the list's top and the bottom margin (never under the minimum); if they
+//     still don't fit, the list scrolls: the selected row stays in view, ▲/▼ at the side say there's more (and page
+//     when tapped), and a touch drag scrolls (src/screens/v940-menu-fit.js).
+//   - the width: the pill is at most the screen less a margin; a label too wide shrinks to MENU_FLOOR_CSS CSS px, then
+//     ends with "…". The demo's "full game" is a badge.
+//   - the rows' tap areas follow the transform the list is drawn under (the profile draws its list moved 240 px right;
+//     its taps were 240 px to the left of what you saw).
+// Colours, bevel and fonts as before.
+const MENU_ROW_CSS = 40, MENU_TEXT_CSS = [16, 18, 20], MENU_FLOOR_CSS = 14, MENU_MARGIN = 24;
+const MenuFit = { lists: {}, first: {}, seen: {}, areas: [], drag: null };
+function menuCssK(g) {                                      // CSS px per game px, from the transform (W is 960 inside a narrow column)
+  try { const T = (g || ctx).getTransform(), w = canvas.getBoundingClientRect().width; return w > 0 && canvas.width ? Math.hypot(T.a, T.b) * w / canvas.width : 1; } catch (e) { return 1; }
+}
+function menuEllipsis(g, t, maxW) {
+  t = String(t); if (g.measureText(t).width <= maxW) return t;
+  let lo = 0, hi = t.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (g.measureText(t.slice(0, m).trimEnd() + '…').width <= maxW) lo = m; else hi = m - 1; }
+  return t.slice(0, lo).trimEnd() + '…';
+}
+function drawMenuList(g, key, items, idx, y, gap, onSel, onHover, active = true, width = 320, bottom = H - 34) {
+  const n = items.length; if (!n) return;
+  const k = menuCssK(g), touch = !!Input.touchMode, lvl = touch ? clamp(SETTINGS.textSize | 0, 0, 2) : 0;
+  // the transform's move (in game px, less the narrow column's Game.ox, which addRect adds itself): the rows' taps go where they're drawn
+  const T = g.getTransform(), uni = T.a > 0 && Math.abs(T.a - T.d) < 0.01 * T.a && !T.b && !T.c;
+  const dx = uni ? T.e / T.a - (Game.ox || 0) : 0, dy = uni ? T.f / T.d : 0;
+  // the size: today's (h0 tall, gap apart), raised to the minimum
+  const h0 = Math.min(36, gap - 4), sp = clamp(gap - h0, 4, 10), minH = MENU_ROW_CSS / k, top0 = y - h0 / 2 - 7;
+  let h = Math.max(h0, minH), pitch = Math.max(gap, h + sp);
+  const room = Math.max(minH, bottom - top0);
+  let vis = n, scroll = false;
+  if (top0 + (n - 1) * pitch + h > bottom) {                 // too tall: close up, down to the minimum
+    const p2 = (room + sp) / n;
+    if (p2 - sp >= minH) { pitch = p2; h = Math.min(h, p2 - sp); }
+    else { h = minH; pitch = h + sp; vis = Math.max(1, Math.floor((room + sp) / pitch)); scroll = vis < n; if (!scroll) vis = n; }
+  }
+  // which rows: the selected one stays in view when it moves (keys, pad, hover); a drag moves the window itself
+  let first = 0;
+  if (scroll) {
+    first = clamp(MenuFit.first[key] || 0, 0, n - vis);
+    if (MenuFit.seen[key] !== idx && idx >= 0 && idx < n) { if (idx < first) first = idx; else if (idx >= first + vis) first = idx - vis + 1; }
+    MenuFit.first[key] = first;
+  } else MenuFit.first[key] = 0;
+  MenuFit.seen[key] = idx;
+  const w = Math.min(width, W - 2 * MENU_MARGIN), x = W / 2 - w / 2;
+  const ax = x + dx + (Game.ox || 0);                                  // (on the whole screen, as taps are)
+  MenuFit.lists[key] = { n, first, vis, scroll, pitch, h, x: ax, y: top0 + dy, y0: top0, w, bottom: top0 + dy + (vis - 1) * pitch + h };
+  if (scroll && active) MenuFit.areas.push({ key, x: ax, y: top0 + dy, w, h: (vis - 1) * pitch + h, pitch, n, vis });
+  // the words: 18 game px as before, raised to the minimum; never taller than the row allows
+  const fWant = Math.min(Math.max(18, MENU_TEXT_CSS[lvl] / k), h * 0.62), fMin = Math.min(fWant, Math.max(MENU_FLOOR_CSS, touch && typeof PHONE_MINS !== 'undefined' ? PHONE_MINS[lvl] : 0) / k);
+  const fs = fWant / 18, bf = Math.max(12, MENU_FLOOR_CSS / k);
+  for (let i = first; i < first + vis; i++) {
+    const it = items[i], top = top0 + (i - first) * pitch;
+    const hov = active && hovering(x + dx, top + dy, w, h), pr = active && pressing(x + dx, top + dy, w, h);
     if (hov && onHover && idx !== i) onHover(i);
     const a = tween(key + ':' + i, i === idx ? 1 : 0), s = 1 + 0.045 * a - (pr ? 0.035 : 0);
     g.save(); g.translate(W / 2, top + h / 2); g.scale(s, s);
     if (a > 0.02) { g.globalAlpha *= a; goldPill(g, -w / 2, -h / 2, w, h, h / 2, pr); g.globalAlpha /= a; }   // v7.6: bevelled gold
     else if (hov) { glassPill(g, -w / 2, -h / 2, w, h, h / 2, 0.6); }
-    const col = lerpColor(IVORY, '#2a1a04', a);
+    const col = lerpColor(IVORY, '#2a1a04', a), face = a > 0.5 ? FONT : BODY;
     if (it.locked && a < 0.5) g.globalAlpha *= 0.55;                     // (v9.37.0: the demo's locked rows, dimmed)
-    g.fillStyle = col; g.font = `18px ${a > 0.5 ? FONT : BODY}`; g.textBaseline = 'middle';
+    g.fillStyle = col; g.textBaseline = 'middle';
+    // the label at the biggest size from fWant down to fMin that fits; then "…"
+    const sub = it.sub ? 26 * fs : 0;
+    let bw = 0; if (it.badge) { g.font = `${bf}px ${FONT}`; bw = g.measureText(it.badge).width + Math.max(16, bf * 0.8); }
+    const fit = (lab, room) => { let f = fWant; for (; f > fMin; f = Math.max(fMin, f - 1)) { g.font = `${f}px ${face}`; if (g.measureText(lab).width <= room) return [lab, f]; } g.font = `${fMin}px ${face}`; return [menuEllipsis(g, lab, room), fMin]; };
     if (it.value != null) {
-      g.textAlign = 'left'; g.fillText(it.label, -w / 2 + 20, 1);
-      g.textAlign = 'right'; g.fillText(it.value ? '\u25C2 ' + it.value + ' \u25B8' : '', w / 2 - 18, 1);
+      const vtxt = it.value ? '◂ ' + it.value + ' ▸' : '';
+      let f = fWant; for (; f > fMin; f = Math.max(fMin, f - 1)) { g.font = `${f}px ${face}`; if (g.measureText(it.label).width + g.measureText(vtxt).width + 24 <= w - 38) break; }
+      g.font = `${f}px ${face}`;
+      const vw = g.measureText(vtxt).width, lab = menuEllipsis(g, it.label, Math.max(20, w - 38 - 24 - vw));
+      g.textAlign = 'left'; g.fillText(lab, -w / 2 + 20, 1);
+      g.textAlign = 'right'; g.fillText(vtxt, w / 2 - 18, 1);
     } else {
-      let bw = 0; if (it.badge) { const f = g.font; g.font = `12px ${FONT}`; bw = g.measureText(it.badge).width + 16; g.font = f; }
-      let lx = it.badge ? -28 : 0;                                       // v9.6.2: the label never runs under the badge
-      if (it.badge) { const lw = g.measureText(it.label).width, hi = w / 2 - bw - 36, lo = -w / 2 + 16; if (lx + lw / 2 > hi) lx = Math.max(lo + lw / 2, hi - lw / 2); }
-      g.textAlign = 'center'; g.fillText(it.label, lx, 1);
+      const side = Math.max(16, Math.min(h / 2 - 2, h * 0.3));            // (into the round ends only as far as they're tall enough)
+      const [lab, f] = fit(it.label, w - 2 * side - sub - (it.badge ? bw + 10 : 0));
+      g.font = `${f}px ${face}`;
+      let lx = it.badge ? -(bw + 10) / 2 : 0;                            // v9.6.2: the label never runs under the badge
+      if (it.badge) { const lw = g.measureText(lab).width, hi = w / 2 - bw - side - 12, lo = -w / 2 + side; if (lx + lw / 2 > hi) lx = Math.max(lo + lw / 2, hi - lw / 2); }
+      g.textAlign = 'center'; g.fillText(lab, lx, 1);
       if (it.badge) {
-        g.font = `12px ${FONT}`;
-        g.fillStyle = a > 0.5 ? 'rgba(11,19,48,0.18)' : 'rgba(232,195,90,0.18)'; roundRect(g, w / 2 - bw - 30, -10, bw, 20, 10); g.fill();
-        g.fillStyle = a > 0.5 ? NIGHT : '#f2cf6b'; g.textAlign = 'center'; g.fillText(it.badge, w / 2 - bw / 2 - 30, 1);
+        const bh = Math.max(20, bf + 8), bx = w / 2 - bw - side - 2;
+        g.font = `${bf}px ${FONT}`;
+        g.fillStyle = a > 0.5 ? 'rgba(11,19,48,0.18)' : 'rgba(232,195,90,0.18)'; roundRect(g, bx, -bh / 2, bw, bh, bh / 2); g.fill();
+        g.fillStyle = a > 0.5 ? NIGHT : '#f2cf6b'; g.textAlign = 'center'; g.fillText(it.badge, bx + bw / 2, 1);
       }
-      if (it.sub) { g.fillStyle = col; g.font = `18px ${FONT}`; g.textAlign = 'right'; g.fillText('\u203A', w / 2 - 14, 0); }
+      if (it.sub) { g.fillStyle = col; g.font = `${18 * fs}px ${FONT}`; g.textAlign = 'right'; g.fillText('›', w / 2 - side + 2, 0); }
     }
     g.textBaseline = 'alphabetic';
     g.restore();
-    if (active) addRect(x, top, w, h, () => onSel(i));
-  });
+    if (active) { addRect(x + dx, top + dy, w, h, () => onSel(i)); const r = Game.rects[Game.rects.length - 1]; r.mi = i; r.mkey = key; }
+  }
+  // more above / below: ▲ ▼ at the list's right edge (a tap pages)
+  if (scroll) {
+    const cx = x + w + Math.min(34, (W - x - w) / 2), cs = Math.max(16, MENU_FLOOR_CSS / k), tap = Math.max(36, 44 / k);
+    const cue = (up, cy, on) => {
+      g.save(); g.globalAlpha *= on ? 0.95 : 0.25; g.fillStyle = '#f2cf6b'; g.font = `${cs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(up ? '▲' : '▼', cx, cy); g.textBaseline = 'alphabetic'; g.restore();
+      if (on && active) { addRect(cx - tap / 2 + dx, cy - tap / 2 + dy, tap, tap, () => { MenuFit.first[key] = clamp(first + (up ? -1 : 1) * Math.max(1, vis - 1), 0, n - vis); SFX.blip && SFX.blip(); }); Game.rects[Game.rects.length - 1].cue = true; }
+    };
+    cue(true, top0 + h / 2, first > 0); cue(false, top0 + (vis - 1) * pitch + h / 2, first + vis < n);
+  }
 }
-function drawMenu(g, items, idx, y, onSel, values, gap = 40) {
+function drawMenu(g, items, idx, y, onSel, values, gap = 40, bottom) {
   const list = items.map((label, i) => ({ label, value: values ? values[i] : null }));
   drawMenuList(g, Game.screen + ':' + y, list, idx, y, gap,
-    i => { if (Game.idx === i || !values) onSel(i); Game.idx = i; }, i => { Game.idx = i; }, true, values ? 460 : 320);
+    i => { if (Game.idx === i || !values) onSel(i); Game.idx = i; }, i => { Game.idx = i; }, true, values ? 460 : 320, bottom);
 }
+// v9.40.0: where a list's row is now (its centre, in the list's own space), or null when it's scrolled out of view; and
+// where the list ends. For screens that draw over or under a row themselves (the pause menu's greyed-out timeout).
+function menuRowY(key, i) { const L = MenuFit.lists[key]; if (!L) return null; if (i < L.first || i >= L.first + L.vis) return null; return L.y0 + (i - L.first) * L.pitch + L.h / 2; }
+function menuListEnd(key, fallback) { const L = MenuFit.lists[key]; return L ? L.y0 + (L.vis - 1) * L.pitch + L.h : fallback; }
 // ---- menus with in-place submenus (title screen, career hub)
 // v8.5: submenus can nest (a group inside a group). m.path holds the open groups; m.sub mirrors
 // its first entry so older code that reads or resets m.sub keeps working.
@@ -105,7 +183,7 @@ function titleMenuHelp(items) {
   const L = String(it.label).replace(/ · full game$/, ''), h = MENU_HELP[L.replace(/\s*\(.*\)$/, '').trim()] || MENU_HELP[L] || '';   // (v9.37.0: the demo's locked rows)
   return it.locked ? 'In the full game. ' + h : h;
 }
-function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: width (the career hub fits its column)
+function drawMenuStack(g, id, items, y, gap = 40, width = 320, bottom) {   // v9.6.2: width (the career hub fits its column) (v9.40.0: bottom)
   const m = menuState(id); menuSync(m);
   if (m.path.length && !menuListAt(items, m.path)) { m.path.length = 0; m.sub = -1; }
   if (m.path.length >= 2) {                           // a group inside a group: show just that list
@@ -114,14 +192,14 @@ function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: wi
     g.save(); g.globalAlpha = m.dt; g.translate((1 - m.dt) * 60, 0);
     g.textAlign = 'center'; g.fillStyle = '#f2cf6b'; g.font = `13px ${FONT}`; g.fillText('‹  ' + par.label.toUpperCase(), W / 2, y - 18);
     addRect(W / 2 - 110, y - 36, 220, 26, () => closeSub(id));
-    drawMenuList(g, id + ':d' + m.path.join('.'), par.sub, m.sidx, y + 14, gap, i => menuActivate(id, items, i), i => { m.sidx = i; }, true, width);
+    drawMenuList(g, id + ':d' + m.path.join('.'), par.sub, m.sidx, y + 14, gap, i => menuActivate(id, items, i), i => { m.sidx = i; }, true, width, bottom);
     g.restore(); return;
   }
   if (m.sub >= 0) m.last = m.sub;
   m.t += ((m.sub >= 0 ? 1 : 0) - m.t) * Math.min(1, (Game.rdt || STEP) * 12);
   if (m.t < 0.98) {
     g.save(); g.globalAlpha = 1 - m.t; g.translate(-m.t * 90, 0);
-    drawMenuList(g, id + ':p', items, m.idx, y, gap, i => menuActivate(id, items, i), i => { m.idx = i; }, m.sub < 0, width);
+    drawMenuList(g, id + ':p', items, m.idx, y, gap, i => menuActivate(id, items, i), i => { m.idx = i; }, m.sub < 0, width, bottom);
     g.restore();
   }
   const par = items[m.sub >= 0 ? m.sub : m.last];
@@ -129,7 +207,7 @@ function drawMenuStack(g, id, items, y, gap = 40, width = 320) {   // v9.6.2: wi
     g.save(); g.globalAlpha = m.t; g.translate((1 - m.t) * 90, 0);
     g.textAlign = 'center'; g.fillStyle = '#f2cf6b'; g.font = `13px ${FONT}`; g.fillText('‹  ' + par.label.toUpperCase(), W / 2, y - 18);
     if (m.sub >= 0) addRect(W / 2 - 110, y - 36, 220, 26, () => closeSub(id));
-    drawMenuList(g, id + ':s' + m.last, par.sub, m.sidx, y + 14, gap, i => menuActivate(id, items, i), i => { m.sidx = i; }, m.sub >= 0, width);
+    drawMenuList(g, id + ':s' + m.last, par.sub, m.sidx, y + 14, gap, i => menuActivate(id, items, i), i => { m.sidx = i; }, m.sub >= 0, width, bottom);
     g.restore();
   }
 }

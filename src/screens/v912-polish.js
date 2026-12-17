@@ -98,12 +98,13 @@ function pauseTimeoutInfo() {
     if (typeof Pad !== 'undefined' && Pad.lost && Pad.lost.length) note = 'Player ' + (Pad.lost[0] + 1) + '’s controller disconnected. Reconnect it (in any order) or use the keyboard.';
     if (note) { g.fillStyle = '#ffd76a'; g.font = `14px ${BODY}`; g.fillText(note, W / 2, y0 - 30); }
     if (it[Game.idx] && it[Game.idx].off) Game.idx = it.findIndex(x => !x.off);
-    drawMenu(g, it.map(x => (x.off ? '' : x[0])), Game.idx, y0, i => { if (!it[i].off) it[i][1](); }, null, gap);
+    const key = Game.screen + ':' + y0, foot = Input.touchMode ? 0 : 24;          // (v9.40.0: the list knows where its rows are; "Press F" is for keyboards)
+    drawMenu(g, it.map(x => (x.off ? '' : x[0])), Game.idx, y0, i => { if (!it[i].off) it[i][1](); }, null, gap, H - 40 - foot);
     it.forEach((x, i) => { if (!x.off) return;                                   // unavailable: grey text, with the reason, not a button
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(159,179,200,0.75)'; g.font = `17px ${BODY}`; g.fillText(x[0], W / 2, y0 + i * gap - 9);
-      g.fillStyle = 'rgba(159,179,200,0.6)'; g.font = `12px ${BODY}`; g.fillText(x.why, W / 2, y0 + i * gap + 8); g.textBaseline = 'alphabetic'; });
-    g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.textAlign = 'center';
-    g.fillText('Press F for fullscreen', W / 2, y0 + n * gap + 4);
+      const cy = menuRowY(key, i); if (cy == null) return; const k = Math.max(1, (MenuFit.lists[key] || {}).h / 36 || 1);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(159,179,200,0.75)'; g.font = `${17 * Math.min(k, 1.6)}px ${BODY}`; g.fillText(x[0], W / 2, cy - 9 * k);
+      g.fillStyle = 'rgba(159,179,200,0.6)'; g.font = `${12 * Math.min(k, 1.6)}px ${BODY}`; g.fillText(x.why, W / 2, cy + 8 * k); g.textBaseline = 'alphabetic'; });
+    if (foot) { g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.textAlign = 'center'; g.fillText('Press F for fullscreen', W / 2, menuListEnd(key, y0 + n * gap - 20) + 22); }
   };
   const _pn = pauseNav;
   pauseNav = function () {
@@ -138,7 +139,7 @@ function readingPanel(g, x, y, w, h) { g.save(); g.fillStyle = 'rgba(7,12,20,0.9
   const _dh = drawHowTo;
   drawHowTo = function (g) { readingPanel(g, W / 2 - 475, 12, 950, Math.min(H - 24, 500)); return _dh.apply(this, arguments); };
   const _dp = drawPause;
-  drawPause = function (g) { const n = pauseItems().length; readingPanel(g, W / 2 - 250, 70, 500, Math.min(H - 100, 150 + n * 40)); return _dp.apply(this, arguments); };
+  drawPause = function (g) { const n = pauseItems().length, L = MenuFit.lists['play:' + Math.max(150, 232 - n * 9)]; readingPanel(g, W / 2 - 250, 70, 500, Math.min(H - 80, Math.max(150 + n * 40, L ? L.bottom - 70 + 34 : 0))); return _dp.apply(this, arguments); };   // (v9.40.0: as tall as the list now is)
 }
 
 // ---------------------------------------------------------------- comfort and sound settings
@@ -249,7 +250,7 @@ const SET_DESC = {
     text: () => tk('Drive in and press H toward the rim: a layup, released for you. K near the rim: a dunk or a floater.',
       'Drive in and tap MOVE (it says LAYUP): released for you. SHOOT near the rim: a dunk or a floater.',
       'Drive in and press Y toward the rim: a layup, released for you. A near the rim: a dunk or a floater.'),
-    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true }); },
+    setup() { const h = attackHoop(0); tutPlace({ me: [h.x + h.dir * 220, h.z + 60], ball: true, park: true }); },   // (v9.39.1: park: the others near the lesson, see tutPlace)
     done: s => s.layup
   });
   const _ts = tutStep;

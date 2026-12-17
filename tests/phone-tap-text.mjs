@@ -24,9 +24,9 @@ export function phoneTapTextTests({ newContext, open }) {
     const out = {};
     // 1. the title: just below the last row's drawn edge, and between Quick Play and Online (nearer Online)
     await go('title');
-    const rows = await p.evaluate(() => Game.rects.filter(r => r.w > 200 && r.h < 60).map(r => [r.x, r.y, r.w, r.h]));
+    const rows = await p.evaluate(() => Game.rects.filter(r => r.mi != null && r.w > 200).map(r => [r.x, r.y, r.w, r.h]));   // (v9.40.0: the list's rows, by their tag; a phone's are taller now)
     const [qp, on] = [rows[1], rows[2]], gapY = (qp[1] + qp[3] + on[1]) / 2;
-    out.titleRows = rows.length;
+    out.titleRows = await p.evaluate(() => MenuFit.lists['title:p'].n);   // (v9.40.0: on this phone the title shows 3 at a time and scrolls)
     out.betweenGoesTo = await p.evaluate(([x, y, oy]) => tapWho(x, y) === Game.rects.find(r => r.y === oy) ? 'Online' : 'other', [on[0] + on[2] / 2, gapY + 3, on[1]]);
     // 2. in Settings the Back button's tap area is grown: 5 game px below its drawn edge goes back
     await go('settings');

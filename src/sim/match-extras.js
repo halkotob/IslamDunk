@@ -217,7 +217,7 @@ function drawFunModes(g) {
   g.textAlign = 'center'; g.fillStyle = GOLD; g.font = `30px ${FONT}`; g.fillText('Fun Modes', W / 2, 100);
   g.fillStyle = IVORY; g.font = `14px ${BODY}`; g.fillText('For Quick Play and online games. Career stays standard.', W / 2, 128);
   const vals = FUN_MODES.map(m => Unlocks[m.key] ? (SETTINGS.fun[m.key] ? 'On' : 'Off') : 'Locked');
-  drawMenu(g, FUN_MODES.map(m => m.name), Game.idx, 196, i => toggleFun(i), vals);
+  drawMenu(g, FUN_MODES.map(m => m.name), Game.idx, 196, i => toggleFun(i), vals, 40, 372);   // (v9.40.0: ends above the help line)
   const m = FUN_MODES[Game.idx];
   if (m) { g.fillStyle = '#9fb3c8'; g.font = `13px ${BODY}`; g.fillText(Unlocks[m.key] ? ({ bigHead: 'Everyone gets a very big head.', uncle: 'Everyone plays in thobes and slides, a bit slower, with plenty of uncle commentary.', lowGrav: 'Floaty jumps and slow, high shots.' })[m.key] : 'Locked. ' + m.how + '.', W / 2, 390); }
 }

@@ -133,7 +133,7 @@ export function replayTests({ newContext, open }) {
       Game.screen = 'title'; goTitle();                                          // (the demo match takes over M: the play is drawn from storage alone)
       const back = (await playsAll()).find(q => q.id === rec.id), fr2 = playUnpack(await playInflate(back.data, back.z)), meta = playScene(back);
       const B = makeCanvas(960, 540); playDraw(B.getContext('2d'), { frames: fr2, idx: 1, label: 'PLAY' }, meta, si, {}, 0, 960, 540, true);
-      // (9.39.0: as plays-share since 9.37.0. A saved play keeps positions to a fraction of a unit, so edges move by under
+      // (9.41.0: as plays-share since 9.37.0. A saved play keeps positions to a fraction of a unit, so edges move by under
       // a pixel, and which ones depends on the unseeded game: 0.3 to 1.3 % of pixels by a plain diff. A pixel now counts as
       // different only if nothing within 1 px of it in the other picture matches; and the check must still catch a wrong
       // frame: the same play 90 frames earlier has to differ by at least 3 times as much.)

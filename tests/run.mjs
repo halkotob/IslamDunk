@@ -105,6 +105,8 @@ import { v921Tests } from './v921.mjs';
 import { audioTests } from './audio.mjs';
 import { cpuStyleTests } from './cpu-style.mjs';
 import { animFixTests } from './anim-fix.mjs';
+import { tutorialCamTests } from './tutorial-cam.mjs';
+import { menuFitTests } from './menu-fit.mjs';
 import { storyTests } from './story.mjs';
 import { blockReachTests } from './block-reach.mjs';
 import { hubTests } from './hub-layout.mjs';
@@ -1852,7 +1854,7 @@ T['gamepad'] = async ({ browser, base }) => {
   await ev(() => { newMatch(TEAMS[0], TEAMS[1], { humans: [{ team: 0, slot: 0, pad: 0 }], fmt: { format: 'quarters', len: 120 } }); Game.screen = 'play'; Game.paused = false; M.introT = 0; });
   await p.waitForFunction(() => M.phase === 'live', null, { timeout: 15000 }).catch(() => {});
   await ev(() => { const me = M.players.find(q => q.human === 0); for (const q of M.players) if (q !== me) place(q, 200, 640); M.phase = 'live'; ball.shot = null; giveBall(me, 'inbound'); place(me, 500, 350); me.state = 'free'; window.__x0 = me.x; me.turbo = 100; });
-  // (9.39.0: wait for the walk, up to 3 s, rather than a fixed 0.5 s: a loaded CI runner draws fewer frames in that time)
+  // (9.41.0: wait for the walk, up to 3 s, rather than a fixed 0.5 s: a loaded CI runner draws fewer frames in that time)
   await set(0, { axes: [0.5, 0] }); await p.waitForFunction(() => { const me = M.players.find(q => q.human === 0); return me.x - window.__x0 > 30; }, null, { timeout: 3000 }).catch(() => {});
   out.walk = await ev(() => { const me = M.players.find(q => q.human === 0); return { moved: Math.round(me.x - window.__x0), speed: Math.round(Math.hypot(me.vx, me.vz)), turbo: me.cmd.turbo }; });
   await set(0, { axes: [1, 0], B: true }); await sleep(500);
@@ -2042,6 +2044,8 @@ Object.assign(T, blockReachTests({ newContext, open }));   // v9.33 blocks reach
 Object.assign(T, storyTests({ newContext, open }));   // v9.22 the career story (tests/story.mjs)
 Object.assign(T, hubTests({ newContext, open }));   // v9.6.2 the career hub's layout (v9.22: the story hub; tests/hub-layout.mjs)
 Object.assign(T, animFixTests({ newContext, open }));   // v9.16.1 animation fixes and retirements (tests/anim-fix.mjs)
+Object.assign(T, tutorialCamTests({ newContext, open }));   // v9.39.1 the tutorial's camera stays on the lesson's basket (tests/tutorial-cam.mjs)
+Object.assign(T, menuFitTests());   // v9.40.0 menus fit every screen; rows big enough to see and hit (tests/menu-fit.mjs; menu-fit-all: every size, full tier)
 Object.assign(T, cpuStyleTests({ newContext, open }));   // v9.16 CPU moves and dunks by ratings (tests/cpu-style.mjs)
 Object.assign(T, audioTests({ newContext, open }));   // v9.13 sound variants, crowd tiers, the sound list, Studio coverage (tests/audio.mjs)
 Object.assign(T, steamTests({ newContext, open }));
@@ -2062,7 +2066,7 @@ Object.assign(T, LANDSCAPE_TESTS);   // v9.34.0 landscape only: the turn-sideway
 //   --workers N            parallel workers, each with its own browser (default: cores - 1, at least 2, at most 4)
 // SERIAL tests check frame rates or real-time networking, so they run alone after the parallel batch.
 const FULL = process.argv.includes('--full');
-const HEAVY = new Set([
+const HEAVY = new Set(['menu-fit-all', 
   // the brief's list
   'online-lag', 'online-loop', 'online-server', 'defense', 'cpu-variety', 'tomahawk',
   'first-three', 'ladder',   // v9.19.2: a few hundred bot games each

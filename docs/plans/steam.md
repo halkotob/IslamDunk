@@ -163,7 +163,7 @@ from a seeded CPU game's dunk and the game's logo, in two looks (A: the dunk ful
 edge; B: the green brand tile with the dunk framed), plus a contact sheet, into `release/steam/art/` (outside git
 until approved). The content survey's AI answers: draft in `docs/steam/content-survey.md`.
 
-Text and screenshots (11 Dec, 9.39.0): `docs/steam/store/store-page.md` (short description, About This Game, the
+Text and screenshots (11 Dec, 9.41.0): `docs/steam/store/store-page.md` (short description, About This Game, the
 Early Access answers, tags, the features to tick and why, languages, system requirements), and `npm run steam:shots`
 (`tools/steam-shots.mjs`): 1920×1080 shots of the real game, a CPU game held at the top of a dunk and screens set up
 as the phone audit sets them, into `release/steam/shots/`. Waiting on the owner: the art look, the shots to use, the
@@ -185,7 +185,7 @@ build review, then Release (by hand). Mostly the owner's clicks in Steamworks: a
 
 The checklist (11 Dec): `docs/steam/release.md`.
 
-## Review (11 Dec), with the skills (9.39.0)
+## Review (11 Dec), with the skills (9.41.0)
 
 Three agents: security-review on the online passes, save-systems + security-review on the desktop saves, the CSP and
 Electron 45, steam-publish + game-ui-ux on the store text, the release checklist and the screenshots. Fixed:

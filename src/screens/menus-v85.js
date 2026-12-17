@@ -83,7 +83,7 @@ function setGroupItems(gi) {
     }
     const G = SET_GROUPS[Game.setGroup], L = setGroupItems(Game.setGroup);
     g.fillText(G.name, W / 2, 104);
-    drawMenu(g, L.map(s => s.label), Game.idx, 190, i => L[i].step(1), L.map(s => s.get()), Math.min(44, Math.floor((H - 216) / (L.length + 1))));   // v8.6 (v9.17.9: the gap as before, so no row moves).2: longer lists close up to fit
+    drawMenu(g, L.map(s => s.label), Game.idx, 190, i => L[i].step(1), L.map(s => s.get()), Math.min(44, Math.floor((H - 216) / (L.length + 1))), H - 84);   // (v9.40.0: ends above the help lines)   // v8.6 (v9.17.9: the gap as before, so no row moves).2: longer lists close up to fit
   };
   // opening Settings always starts at the group list
   const _st = goTitle; goTitle = function () { Game.setGroup = null; return _st.apply(this, arguments); };

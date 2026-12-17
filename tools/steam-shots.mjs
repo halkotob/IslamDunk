@@ -19,7 +19,7 @@ if (!fs.existsSync(PAGE)) { console.error('steam-shots: build the web version fi
 fs.mkdirSync(OUT, { recursive: true });
 
 // [file name, phone-audit screen] in store order; 'dunk' is the live game
-// (9.39.0 review: gameplay first, menus last. Valve wants the shots to be mostly the game being played.)
+// (9.41.0 review: gameplay first, menus last. Valve wants the shots to be mostly the game being played.)
 const SHOTS = [['dunk'], ['power-up', 'match: hikmah correct'], ['trivia', 'match: hikmah challenge'], ['story-musalla', 'story: musalla'],
   ['story-gym', 'story: walk'], ['masjid', 'masjid'], ['dunk-lab', 'dunk lab'], ['daily-scenario', 'daily scenario'], ['online-lobby', 'lobby: shoot-around'],
   ['career-bracket', 'cbracket']];
