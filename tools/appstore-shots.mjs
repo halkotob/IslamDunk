@@ -5,7 +5,8 @@
 //   iphone-6.9   2868x1320  (956x440 points at 3x: iPhone Pro Max)      required for iPhone
 //   ipad-13      2752x2064  (1376x1032 points at 2x: iPad Pro 13")      required if the app runs on iPad
 // Screens come from the phone text audit's setups (tests/phone-audit.mjs SCREENS), plus "action": a CPU game paused
-// on a dunk with the touch controls showing. Also writes contact-sheet.png. Drafts go outside git, like the Steam art;
+// on a dunk with the touch controls showing. Also writes contact-sheet.png, and ../iap-review.png: the free game's
+// unlock offer, the screenshot App Store Connect asks for with the in-app purchase (--only iap for just that). Drafts go outside git, like the Steam art;
 // whoever uploads them picks the final set (up to 10 per size). Needs CHROMIUM_PATH if Playwright's own Chromium is
 // missing.
 import { chromium } from 'playwright';
@@ -54,13 +55,13 @@ export const SHOTS = [
 ];
 
 // the native side: the full game owned, Game Center off (no sign-in sheet), files in memory
-const FAKE = () => {
+const FAKE = (owned) => {
   const F = {};
   window.Capacitor = {
     isNativePlatform: () => true, getPlatform: () => 'ios',
     nativePromise(plugin, method, o) {
       o = o || {};
-      if (plugin === 'IslamDunk') return Promise.resolve(method === 'storeStatus' ? { owned: true, price: '$4.99' } : method === 'gcAuth' ? { on: false } : {});
+      if (plugin === 'IslamDunk') return Promise.resolve(method === 'storeStatus' ? { owned, price: '$4.99' } : method === 'gcAuth' ? { on: false } : {});
       const k = (o.directory || '') + ':' + o.path;
       if (method === 'readFile') return k in F ? Promise.resolve({ data: F[k] }) : Promise.reject(new Error('File does not exist'));
       if (method === 'writeFile') { F[k] = o.data; return Promise.resolve({}); }
@@ -70,19 +71,26 @@ const FAKE = () => {
   };
 };
 
-async function shoot(browser, [size, device, px], only) {
+async function shoot(browser, [size, device, px], only, iap = false) {
   const ctx = await browser.newContext(Object.assign({ hasTouch: true, isMobile: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' }, device));
   await ctx.route('**/*', r => r.request().url().startsWith('http://ios.local/') ? r.fulfill({ status: 200, contentType: 'text/html', body: html }) : r.abort());
-  await ctx.addInitScript(FAKE);
+  await ctx.addInitScript(FAKE, !iap);
   await ctx.addInitScript(`(() => { let s = ${SEED}; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     try { localStorage.setItem('islamdunk.persistNote', '1'); localStorage.setItem('islamdunk.welcomed', '1'); } catch (e) {} })();`);
   const p = await ctx.newPage(), errs = [], made = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://ios.local/?nowelcome=1');
-  await p.waitForFunction(() => typeof Game !== 'undefined' && !!Game.screen && window.islamDunkNative && islamDunkNative.edition === 'full', null, { timeout: 30000 });
+  await p.waitForFunction(ed => typeof Game !== 'undefined' && !!Game.screen && window.islamDunkNative && islamDunkNative.edition === ed, iap ? 'demo' : 'full', { timeout: 30000 });
   await p.evaluate(() => document.fonts.load('40px "Lilita One"'));
   fs.mkdirSync(path.join(OUT, size), { recursive: true });
+  if (iap) {                                                           // the purchase's review screenshot: the free game's offer
+    await p.evaluate(() => { goTitle(); demoWall('Tournament'); });
+    await p.waitForTimeout(900);
+    const out = path.join(OUT, '..', 'iap-review.png');
+    await p.screenshot({ path: out }); await ctx.close();
+    return { made: [out], errs };
+  }
   for (const [file, setup] of SHOTS) {
     if (only.length && !only.includes(file.replace(/^\d+-/, ''))) continue;
     const js = setup === ACTION ? setup : (SCREENS.find(s => s[0] === setup) || [])[1];
@@ -109,6 +117,7 @@ if (process.argv[1] && process.argv[1].endsWith('appstore-shots.mjs')) {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const all = [], errs = [];
   for (const s of SIZES) { const r = await shoot(browser, s, only); all.push([s[0], r.made]); errs.push(...r.errs.map(e => s[0] + ': ' + e)); }
+  if (!only.length || only.includes('iap')) { const r = await shoot(browser, SIZES[0], [], true); errs.push(...r.errs.map(e => 'iap: ' + e)); }
   // a contact sheet: each size's shots in a row, small
   const sheet = await browser.newPage({ viewport: { width: 1600, height: 400 } });
   const img = f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64');
