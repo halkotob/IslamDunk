@@ -114,8 +114,8 @@ handles the purchase; the game only checks it), diagnostics, usage data. Saves s
 device's own backups). _Check: the anonymous id is kept only while a room is open; the Realtime Database removes a
 player's entry when they leave (`onDisconnect`)._
 
-**Privacy policy URL** (required): _Owner: the game needs a page that says the above in plain words. I can draft it
-as a page on the GitHub Pages site._
+**Privacy policy URL** (required): https://halkotob.github.io/IslamDunk/privacy.html once `privacy.html` (a draft:
+fill in the date and contact email, check every line) is on `main`.
 
 ## AI disclosure
 
