@@ -210,6 +210,12 @@ build for the Simulator, then the app started on an iPhone and an iPad Simulator
 screenshots kept as an artifact. It runs when the app's files change, by hand, and weekly. Signing and the upload
 join once step 1's secrets exist.
 
+The signed half is written (18 Dec), not yet run: `.github/workflows/testflight.yml`, by hand or on a tag
+`ios-v<version>`. Xcode's cloud-managed automatic signing with an App Store Connect API key (Admin role, so it can make
+the distribution certificate), `xcodebuild archive` then `-exportArchive` with `destination: upload`: no stored
+certificate or profile, no fastlane. Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`; without
+them it stops at once and names what's missing. "Run workflow" appears once the file is on `main`.
+
 ### 8. WebKit tests and the phone performance pass
 
 - Q2: run `mobile`, `rb-touch` and a rollback match between Chromium and WebKit pages in Playwright's WebKit at
