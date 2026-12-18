@@ -1,0 +1,204 @@
+# Game Center achievements (50, 925 of 1000 points)
+
+App Store Connect → the app → Services → Game Center → Achievements → +. Language: English (U.S.). Achievable more than once: no. Image: the PNG named below (1024×1024).
+
+- [ ] **ACH_FIRST_WIN** · 10 pts
+  - Title: Alhamdulillah
+  - Pre-earned: Win your first game
+  - Earned: Win your first game
+- [ ] **ACH_WIN_10** · 20 pts
+  - Title: Regular
+  - Pre-earned: Win 10 games
+  - Earned: Win 10 games
+- [ ] **ACH_BLOWOUT** · 15 pts
+  - Title: Statement Game
+  - Pre-earned: Win by 15 or more
+  - Earned: Win by 15 or more
+- [ ] **ACH_COMEBACK** · 20 pts
+  - Title: Sabr Pays Off
+  - Pre-earned: Win after trailing by 8 or more
+  - Earned: Win after trailing by 8 or more
+- [ ] **ACH_FIRST_GREEN** · 5 pts
+  - Title: Pure
+  - Pre-earned: Hit your first green release
+  - Earned: Hit your first green release
+- [ ] **ACH_GREEN_25** · 20 pts
+  - Title: Green Machine
+  - Pre-earned: Hit 25 green releases
+  - Earned: Hit 25 green releases
+- [ ] **ACH_GREEN_GAME5** · 20 pts
+  - Title: Wet All Night
+  - Pre-earned: Hit 5 green releases in one game
+  - Earned: Hit 5 green releases in one game
+- [ ] **ACH_FIRST_THREE** · 5 pts
+  - Title: From Downtown
+  - Pre-earned: Make a three-pointer
+  - Earned: Make a three-pointer
+- [ ] **ACH_FIRST_DUNK** · 5 pts
+  - Title: Slam
+  - Pre-earned: Dunk it
+  - Earned: Dunk it
+- [ ] **ACH_DUNK_25** · 15 pts
+  - Title: Rim Protector’s Nightmare
+  - Pre-earned: Dunk 25 times
+  - Earned: Dunk 25 times
+- [ ] **ACH_POSTER** · 15 pts
+  - Title: Posterized
+  - Pre-earned: Dunk right over a defender
+  - Earned: Dunk right over a defender
+- [ ] **ACH_BUZZER** · 15 pts
+  - Title: At the Horn
+  - Pre-earned: Hit a buzzer beater
+  - Earned: Hit a buzzer beater
+- [ ] **ACH_STREAK_5** · 15 pts
+  - Title: Heat Check
+  - Pre-earned: Make 5 shots in a row
+  - Earned: Make 5 shots in a row
+- [ ] **ACH_ON_FIRE** · 10 pts
+  - Title: He’s On Fire
+  - Pre-earned: Catch fire
+  - Earned: Catch fire
+- [ ] **ACH_BLOCK_3** · 15 pts
+  - Title: Not In Here
+  - Pre-earned: Block 3 shots in one game
+  - Earned: Block 3 shots in one game
+- [ ] **ACH_FIRST_STEAL** · 5 pts
+  - Title: Quick Hands
+  - Pre-earned: Get a steal
+  - Earned: Get a steal
+- [ ] **ACH_ANKLES** · 10 pts
+  - Title: Crossed Up
+  - Pre-earned: Wrong-foot a defender with a crossover
+  - Earned: Wrong-foot a defender with a crossover
+- [ ] **ACH_CHARGE** · 10 pts
+  - Title: Take the Charge
+  - Pre-earned: Draw an offensive foul
+  - Earned: Draw an offensive foul
+- [ ] **ACH_FT_20** · 10 pts
+  - Title: Money at the Line
+  - Pre-earned: Make 20 free throws
+  - Earned: Make 20 free throws
+- [ ] **ACH_NOOR_1** · 10 pts
+  - Title: Hikmah
+  - Pre-earned: Earn a power-up in the Hikmah challenge
+  - Earned: Earn a power-up in the Hikmah challenge
+- [ ] **ACH_NOOR_10** · 20 pts
+  - Title: Seeker
+  - Pre-earned: Earn 10 power-ups in the Hikmah challenge
+  - Earned: Earn 10 power-ups in the Hikmah challenge
+- [ ] **ACH_SALAH_1** · 10 pts
+  - Title: Answered the Call
+  - Pre-earned: Play a career game with the salah bonus
+  - Earned: Play a career game with the salah bonus
+- [ ] **ACH_SALAH_10** · 30 pts
+  - Title: On Time, Every Time
+  - Pre-earned: Play 10 career games with the salah bonus
+  - Earned: Play 10 career games with the salah bonus
+- [ ] **ACH_STAGE_STATE** · 30 pts
+  - Title: Going State
+  - Pre-earned: Reach the State stage in career
+  - Earned: Reach the State stage in career
+- [ ] **ACH_STAGE_NAT** · 45 pts
+  - Title: Nationals
+  - Pre-earned: Reach the National stage in career
+  - Earned: Reach the National stage in career
+- [ ] **ACH_STAGE_WORLD** · 60 pts
+  - Title: The Whole Ummah
+  - Pre-earned: Reach the World stage in career
+  - Earned: Reach the World stage in career
+- [ ] **ACH_WORLD_CUP** · 100 pts
+  - Title: World Ummah Cup
+  - Pre-earned: Win the World Ummah Cup
+  - Earned: Win the World Ummah Cup
+- [ ] **ACH_HORSE_WIN** · 10 pts
+  - Title: H-O-R-S-E
+  - Pre-earned: Win a game of HORSE
+  - Earned: Win a game of HORSE
+- [ ] **ACH_HORSE_CLEAN** · 20 pts · hidden
+  - Title: Not a Letter
+  - Pre-earned: Win HORSE without taking a letter
+  - Earned: Win HORSE without taking a letter
+- [ ] **ACH_LIGHTNING_WIN** · 10 pts
+  - Title: Last One Standing
+  - Pre-earned: Win Lightning
+  - Earned: Win Lightning
+- [ ] **ACH_DAILY_GOAL** · 10 pts
+  - Title: Daily Visitor
+  - Pre-earned: Complete a Daily Hot Spot Challenge
+  - Earned: Complete a Daily Hot Spot Challenge
+- [ ] **ACH_ONLINE_WIN** · 15 pts
+  - Title: Brotherhood
+  - Pre-earned: Win an online game
+  - Earned: Win an online game
+- [ ] **ACH_VENUES_8** · 20 pts
+  - Title: Globetrotter
+  - Pre-earned: Play at 8 different venues
+  - Earned: Play at 8 different venues
+- [ ] **ACH_BOOKS_10** · 25 pts
+  - Title: Student of Knowledge
+  - Pre-earned: Learn 10 answers from the sheikh’s bookshelf
+  - Earned: Learn 10 answers from the sheikh’s bookshelf
+- [ ] **ACH_GOOD_COMPANY** · 10 pts · hidden
+  - Title: Good Company
+  - Pre-earned: Talk with everyone in the musalla
+  - Earned: Talk with everyone in the musalla
+- [ ] **ACH_UNCLE_MODE** · 5 pts · hidden
+  - Title: Just Like 1987
+  - Pre-earned: Play a game in Uncle Mode
+  - Earned: Play a game in Uncle Mode
+- [ ] **ACH_SECRET_CODE** · 5 pts · hidden
+  - Title: Secret Handshake
+  - Pre-earned: Enter an unlock code
+  - Earned: Enter an unlock code
+- [ ] **ACH_NET_CATCH** · 15 pts · hidden
+  - Title: Hung Up
+  - Pre-earned: Dunk so hard the net catches on the rim
+  - Earned: Dunk so hard the net catches on the rim
+- [ ] **ACH_PINNED** · 15 pts
+  - Title: Pinned On The Glass
+  - Pre-earned: Chase-down block that pins it on the backboard
+  - Earned: Chase-down block that pins it on the backboard
+- [ ] **ACH_AND_ONE** · 10 pts
+  - Title: And One
+  - Pre-earned: Score through contact for an and-one
+  - Earned: Score through contact for an and-one
+- [ ] **ACH_COMBO_3** · 10 pts
+  - Title: Handle Like Water
+  - Pre-earned: Chain three dribble moves together
+  - Earned: Chain three dribble moves together
+- [ ] **ACH_SCEN_WIN** · 15 pts
+  - Title: Clutch on Demand
+  - Pre-earned: Complete a Daily Scenario
+  - Earned: Complete a Daily Scenario
+- [ ] **ACH_SEASON_2** · 40 pts
+  - Title: Run It Back
+  - Pre-earned: Start a second career season
+  - Earned: Start a second career season
+- [ ] **ACH_CHEM_MAX** · 30 pts
+  - Title: Like Brothers
+  - Pre-earned: Max out chemistry with a partner
+  - Earned: Max out chemistry with a partner
+- [ ] **ACH_BARAKAH_1** · 10 pts
+  - Title: First Step
+  - Pre-earned: Win a game in Barakah Run
+  - Earned: Win a game in Barakah Run
+- [ ] **ACH_BARAKAH_3** · 20 pts
+  - Title: Steady Heart
+  - Pre-earned: Win 3 games in one Barakah Run
+  - Earned: Win 3 games in one Barakah Run
+- [ ] **ACH_BARAKAH_6** · 40 pts
+  - Title: Long Journey
+  - Pre-earned: Win 6 games in one Barakah Run
+  - Earned: Win 6 games in one Barakah Run
+- [ ] **ACH_BARAKAH_COMBO** · 15 pts
+  - Title: Better Together
+  - Pre-earned: Combine 3 different run upgrades
+  - Earned: Combine 3 different run upgrades
+- [ ] **ACH_BARAKAH_FOCUS** · 15 pts
+  - Title: Pure Focus
+  - Pre-earned: Combine Quiet Focus with Pure Reward
+  - Earned: Combine Quiet Focus with Pure Reward
+- [ ] **ACH_WEEKLY_GOAL** · 15 pts
+  - Title: Weekly Regular
+  - Pre-earned: Complete the Weekly Hot Spot Challenge
+  - Earned: Complete the Weekly Hot Spot Challenge

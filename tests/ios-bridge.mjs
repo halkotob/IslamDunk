@@ -7,6 +7,7 @@
 //   standalone     the app is never told to Add to Home Screen (no tip, no sheet, fullscreen button hidden)
 //   background     the app leaving the screen writes at once (no 300 ms wait)
 //   other-stores   no screen (the phone audit's setups, free and full game) draws Steam, Google Play and the like (2.3.10)
+//   firebase       online play's Firebase files load from the app (database and sign-in start), none from Google's CDN
 //   font           the display face comes from the page itself: drawn offline, nothing asked of Google Fonts
 // Every case also fails on any page error. node tests/ios-bridge.mjs [--browser webkit]
 import { chromium, webkit } from 'playwright';
@@ -74,6 +75,8 @@ async function open({ capacitor = true, files = null, storage = null, app = null
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
   await ctx.route('**/*', r => {
     const u = r.request().url();
+    const fb = /^http:\/\/ios\.local\/(firebasejs\/firebase-[a-z]+\.js)$/.exec(u);   // (the app's own Firebase files, as Capacitor serves them)
+    if (fb) return fs.existsSync(path.join(ROOT, 'dist/ios', fb[1])) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'dist/ios', fb[1])) }) : r.fulfill({ status: 404, body: '' });
     if (u === 'capacitor://localhost/' || u.startsWith('http://ios.local/')) return r.fulfill({ status: 200, contentType: 'text/html', body: html });
     return r.abort();
   });
@@ -247,6 +250,24 @@ await test('restore-purchase', async () => {
 });
 
 // ---- Game Center and haptics (step 6)
+await test('firebase', async () => {
+  const { ctx, p, errs } = await open();
+  const asked = [];
+  p.on('request', r => asked.push(r.url()));
+  const r = await p.evaluate(async () => {
+    const [A, D, Au] = await Promise.all(['app', 'database', 'auth'].map(n => import('./firebasejs/firebase-' + n + '.js')));
+    const app = A.initializeApp({ apiKey: 'x', databaseURL: 'https://islamdunk-test.firebaseio.com', projectId: 'islamdunk-test' }, 'probe');
+    const db = D.getDatabase(app); D.goOffline(db);
+    const auth = Au.initializeAuth(app, { persistence: Au.browserSessionPersistence });
+    return { ver: A.SDK_VERSION, db: !!db, auth: typeof Au.signInAnonymously === 'function' && !!auth };
+  });
+  must(r.db && r.auth && r.ver === '10.12.2', JSON.stringify(r));
+  must(!asked.some(u => /gstatic\.com/.test(u)), 'asked gstatic: ' + asked.filter(u => /gstatic/.test(u)).join(', '));
+  must(!/gstatic\.com\/firebasejs/.test(html), 'the page still names the Firebase CDN');
+  noErrors(errs); await ctx.close();
+  return 'SDK ' + r.ver;
+});
+
 await test('font', async () => {
   const { ctx, p, errs } = await open();
   const asked = [];

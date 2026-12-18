@@ -45,8 +45,11 @@ export function pageHtml(root, { electron = false, ios = false } = {}) {
     const woff2 = fs.readFileSync(path.join(root, 'node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2')).toString('base64');
     const face = '<style>/* Lilita One, Copyright (c) 2011 Juan Montoreano, SIL Open Font License 1.1 (@fontsource/lilita-one) */\n' +
       "@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(data:font/woff2;base64," + woff2 + ") format('woff2')}</style>";
+    // online play's Firebase files from the app itself (firebaseFiles below), not downloaded from Google when a room opens
+    const game = gameScript(root);
+    if (!game.includes(FIREBASE_CDN)) throw new Error('src/online/net.js: FIREBASE_SDK is no longer ' + FIREBASE_CDN + '; update the iOS build and the firebase devDependency');
     // the game as text, then the bridge that starts it (it must come after the text it reads)
-    return shell.replace(pre, () => face).replace(tag, () => '<script type="text/plain" id="islamdunk-game">\n' + gameScript(root) + '</script>\n<script>\n' + bridge + '</script>');
+    return shell.replace(pre, () => face).replace(tag, () => '<script type="text/plain" id="islamdunk-game">\n' + game.split(FIREBASE_CDN).join('./firebasejs/') + '</script>\n<script>\n' + bridge + '</script>');
   }
   let html = shell.replace(PLACEHOLDER, () => gameScript(root));
   if (electron) {
@@ -54,6 +57,21 @@ export function pageHtml(root, { electron = false, ios = false } = {}) {
     html = html.replace('<script>\n', () => '<script>\n' + bridge + '</script>\n<script>\n');   // bridge runs first
   }
   return html;
+}
+
+// The iPhone app ships the Firebase files the game imports (src/online/net.js FIREBASE_SDK) in dist/ios/firebasejs/,
+// from the firebase package at the same version: these are the files Google's CDN serves, their one absolute import
+// (of firebase-app.js) made relative. Offline-safe, no code downloaded at run time (App Review 2.5.2), one fewer
+// third party for the privacy details.
+const FIREBASE_VERSION = '10.12.2', FIREBASE_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+export function firebaseFiles(root) {
+  const dir = path.join(root, 'node_modules/firebase'), v = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+  if (v !== FIREBASE_VERSION) throw new Error(`node_modules/firebase is ${v}, the game imports ${FIREBASE_VERSION}: npm i -D -E firebase@${FIREBASE_VERSION}`);
+  return ['firebase-app.js', 'firebase-database.js', 'firebase-auth.js'].map(f => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8').split(FIREBASE_CDN + 'firebase-app.js').join('./firebase-app.js').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+    if (src.includes('gstatic.com')) throw new Error(f + ' still names gstatic.com');
+    return { fileName: 'firebasejs/' + f, source: src };
+  });
 }
 
 function devScript(root) {
@@ -77,6 +95,7 @@ export default function islamDunk({ target = 'web' } = {}) {
     generateBundle(_, bundle) {
       for (const k of Object.keys(bundle)) if (bundle[k].type === 'chunk') delete bundle[k];
       this.emitFile({ type: 'asset', fileName: 'index.html', source: pageHtml(root, { electron: target === 'electron', ios: target === 'ios' }) });
+      if (target === 'ios') for (const f of firebaseFiles(root)) this.emitFile(Object.assign({ type: 'asset' }, f));
     },
     configureServer(server) {
       const watchDirs = [path.join(root, 'src'), path.join(root, 'web'), path.join(root, 'electron/renderer-bridge.js')];
