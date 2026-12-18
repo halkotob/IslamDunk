@@ -122,6 +122,7 @@ jobs:
           plutil -p build/device/Build/Products/Release-iphoneos/App.app/Info.plist | grep -E 'CFBundleShortVersionString|CFBundleVersion|DTSDKName|DTXcode'
           test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
           test -f build/device/Build/Products/Release-iphoneos/App.app/public/index.html
+          test -f build/device/Build/Products/Release-iphoneos/App.app/public/firebasejs/firebase-database.js   # (online play's Firebase, inside the app)
       - name: Build for the Simulator
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
