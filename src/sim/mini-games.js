@@ -43,8 +43,9 @@ const MINI_MAKE_K = { veryeasy: 0.28, easy: 0.44, medium: 0.64, hard: 0.78 };
     try { return _rs.apply(this, arguments); } finally { p.contactK = ck; }
   };
 }
+const MINI_HAND = 2;                             // (v9.43.0) a green always goes in: twice the timing error keeps their makes near what they were
 function miniRelease(p, st) {                  // CPU release timing: character skill x difficulty
-  if (p.state === 'windup' && !p.mRel) { p.mRel = true; p.ai.relT = apexT(p) + gauss() * (MINI_ERR[M.miniIds[M.players.indexOf(p)]] || 0.05) * miniDiffMul(); }
+  if (p.state === 'windup' && !p.mRel) { p.mRel = true; p.ai.relT = apexT(p) + gauss() * (MINI_ERR[M.miniIds[M.players.indexOf(p)]] || 0.05) * MINI_HAND * miniDiffMul(); }
   if (p.state !== 'windup' && p.state !== 'shoot') p.mRel = false;
 }
 

@@ -107,7 +107,7 @@ addEventListener('unhandledrejection', e => { window.__studioErrors.push('unhand
 // 2) Make passes, drives, dunks, and defensive contests communicate their intent and counterplay.
 // 3) Keep camera/impact presentation readable, accessible, and inexpensive on mobile.
 let REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const VERSION = '9.42.0';
+const VERSION = '9.43.0';
 /* =====================================================================
    ISLAM DUNK — 2v2 masjid-league arcade basketball
    Systems (in order): Config & Data · Utils · Audio · Input · Hoops/Net
@@ -1175,17 +1175,21 @@ function handsMid(p) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
 }
 // --- shooting
+// The CPU's release error (seconds): the difficulty's, plus a hand that is never perfectly steady. A green always goes
+// in (v9.43.0), so without it Hard would green nearly every open shot.
+const CPU_HAND = 0.05;
+function cpuRelErr(p) { return Math.hypot(aiCfg(p.team).relErr, CPU_HAND); }
 function startShot(p) {
   const h = attackHoop(p.team);
   p.state = 'windup'; p.st_t = 0; p.face = sgn(h.x - p.x); p.vx *= 0.2; p.vz *= 0.2;
   p.jumpVy = SIG_JUMP[p.sigShot] || JUMP_VY;                          // each signature move has its own release timing
-  if (p.human < 0) p.ai.relT = apexT(p) + gauss() * aiCfg(p.team).relErr;
+  if (p.human < 0) p.ai.relT = apexT(p) + gauss() * cpuRelErr(p);
   notifyShot(p);
 }
 // stat hooks (v9.19.0 sets the curves in sim/v919-stat-curves.js; these are the formulas before it)
 let spdBase = v => 165 + v * 13, shtK = v => 0.72 + v * 0.042, winK = v => 0.7 + v * 0.06;
 let dnkRange = v => v * 3;
-let greenOdds = (p, od, air) => od < 25 || air ? 0.65 : od < 70 ? 0.85 : 0.95, shotFinal = (p, prob) => prob;
+let shotFinal = (p, prob) => prob;                  // the last word on a shot that isn't green (a green always goes in)
 function shotProbability(p, x, z, contestDist) {
   const h = attackHoop(p.team), d = Math.hypot(x - h.x, z - h.z);
   let b = d < 70 ? 0.8 : clamp(0.86 - 0.00135 * d, 0.03, 0.9);
@@ -1200,7 +1204,9 @@ function shotProbability(p, x, z, contestDist) {
   if (d > 560) b *= 0.3;
   return clamp(b, 0.02, 0.95);
 }
-// Green window (seconds from the jump apex) = 0.045 x rating x difficulty x distance.
+// Green window (seconds from the jump apex) = 0.0375 x rating x difficulty x distance x contest. A green always goes in
+// (v9.43.0), so this window is what a rating, the range and a defender change. Never under one frame inside half court.
+const GREEN_MIN = 0.009;
 function humanDiffMult() {
   if (M.dmOverride != null) return M.dmOverride;                     // online guest: host's value
   if (M.career && M.careerL != null) { const L = M.careerL; return L <= 1 ? lerp(1.5, 1.0, L) : lerp(1.0, 0.7, Math.min(1, L - 1)); }
@@ -1211,16 +1217,16 @@ function shotWindow(p, x = p.x, z = p.z) {
   if (d >= 560) return 0;                                              // half court or farther: no green
   const dist = d > THREE_R + 80 ? 0.6 : isThree(x, z, h) ? 0.85 : 1.0;
   // base window ~17% tighter than before, and it shrinks further under a close contest
-  return 0.0375 * winK(p.st.sht) * (p.human >= 0 ? humanDiffMult() : 1) * dist * contestK(p, x, z) * (clutchTime() ? 1 + 0.05 * (st7(p, 'clu') - 5) : 1);   // clutch: calmer timing late
+  return Math.max(GREEN_MIN, 0.0375 * winK(p.st.sht) * (p.human >= 0 ? humanDiffMult() : 1) * dist * contestK(p, x, z) * (clutchTime() ? 1 + 0.05 * (st7(p, 'clu') - 5) : 1));   // clutch: calmer timing late
 }
-// Tiers: GREEN ignores the normal formula (open 95%, light contest 85%, heavy 65%);
+// Tiers: GREEN always goes in, whatever the rating, the range or the contest (v9.43.0; it can still be blocked);
 // GOOD is the normal formula +5%; OFF keeps the old early/late penalty.
 function releaseShot(p) {
   if (ball.owner !== p) { p.state = 'post'; return; }
   const h = attackHoop(p.team), apex = apexT(p), e = Math.abs(p.st_t - apex), win = shotWindow(p);
-  const od = nearestOppDist(p.x, p.z, p.team), air = p.opps.some(o => o.y > 25 && dxz(o, p) < 60);
+  const air = p.opps.some(o => o.y > 25 && dxz(o, p) < 60);
   let prob, tier;
-  if (win > 0 && e <= win) { tier = 'green'; prob = greenOdds(p, od, air); }
+  if (win > 0 && e <= win) { tier = 'green'; prob = 1; }
   else {
     prob = shotProbability(p, p.x, p.z);
     if (win > 0 && e <= win * 3) { tier = 'good'; prob += 0.05; }
@@ -1228,7 +1234,8 @@ function releaseShot(p) {
     if (air) prob *= 0.78;                                             // hand in the face
     if (p.sigShot) prob *= 1.1;                                        // signature moves: slightly better odds
   }
-  const make = Math.random() < clamp(shotFinal(p, prob * clutchK(p) * (p.contactK || 1), tier), 0.02, 0.97);   // contact (and-one chances) lowers it
+  const roll = Math.random();                                          // rolled for a green too: the same random stream either way
+  const make = tier === 'green' || roll < clamp(shotFinal(p, prob * clutchK(p) * (p.contactK || 1)), 0.02, 0.97);   // contact (and-one chances) lowers it
   const ftShot = M.phase === 'ft';
   const pts = ftShot ? 1 : isThree(p.x, p.z, h) ? 3 : 2;
   if (ftShot) p.stats.fta = (p.stats.fta || 0) + 1; else { p.stats.fga++; if (pts === 3) p.stats.tpa = (p.stats.tpa || 0) + 1; }
@@ -6664,8 +6671,9 @@ const MINI_MAKE_K = { veryeasy: 0.28, easy: 0.44, medium: 0.64, hard: 0.78 };
     try { return _rs.apply(this, arguments); } finally { p.contactK = ck; }
   };
 }
+const MINI_HAND = 2;                             // (v9.43.0) a green always goes in: twice the timing error keeps their makes near what they were
 function miniRelease(p, st) {                  // CPU release timing: character skill x difficulty
-  if (p.state === 'windup' && !p.mRel) { p.mRel = true; p.ai.relT = apexT(p) + gauss() * (MINI_ERR[M.miniIds[M.players.indexOf(p)]] || 0.05) * miniDiffMul(); }
+  if (p.state === 'windup' && !p.mRel) { p.mRel = true; p.ai.relT = apexT(p) + gauss() * (MINI_ERR[M.miniIds[M.players.indexOf(p)]] || 0.05) * MINI_HAND * miniDiffMul(); }
   if (p.state !== 'windup' && p.state !== 'shoot') p.mRel = false;
 }
 
@@ -11011,7 +11019,7 @@ function startEuro(p) {
     _ss(p);
     if (p.state === 'windup' && p.human >= 0) p.windT = M.phase === 'ft' ? 0.1 : 0.13;
     if (p.shotType && TYPE_JUMP[p.shotType]) p.jumpVy = TYPE_JUMP[p.shotType];
-    if (p.human < 0) p.ai.relT = apexT(p) + gauss() * aiCfg(p.team).relErr * (2 - compK(p));
+    if (p.human < 0) p.ai.relT = apexT(p) + gauss() * cpuRelErr(p) * (2 - compK(p));
   };
   const _sw = shotWindow;
   shotWindow = function (p, x = p.x, z = p.z) { return _sw(p, x, z) * (p.human >= 0 ? compK(p) : 1) * (TYPE_WIN[p.shotType] || 1); };
@@ -16066,7 +16074,7 @@ const TUT_STEPS = [
     setup() { tutPlace({ me: [380, 350], park: true }); }, done: s => s.dist > 260 },
   { title: 'Sprint', text: () => tk('Hold Shift while you move to sprint. It uses stamina.', 'Push the stick past the dashed ring to sprint. It uses stamina.', 'Hold B (or RT) while you move to sprint. It uses stamina.'),
     setup() { tutPlace({ me: [300, 350], park: true }); }, done: s => s.sprint > 0.7 },
-  { title: 'Shoot', text: () => tk('Hold K to jump, let go at the top of your jump. A green flash means a perfect release.', 'Hold SHOOT to jump, let go at the top. A green flash means a perfect release.', 'Hold A to jump, let go at the top. A green flash means a perfect release.'),
+  { title: 'Shoot', text: () => tk('Hold K to jump, let go at the top of your jump. A green release always goes in.', 'Hold SHOOT to jump, let go at the top. A green release always goes in.', 'Hold A to jump, let go at the top. A green release always goes in.'),
     setup() { tutPlace({ me: [1000, 300], ball: true, park: true }); }, done: s => s.shotDone },
   { title: 'Dunk', text: () => tk('Sprint at the rim with the ball and press K.', 'Sprint at the rim with the ball and press SHOOT.', 'Sprint at the rim with the ball (hold B) and press A.'),
     setup() { tutPlace({ me: [830, 420], ball: true, park: true }); }, done: s => s.dunk },
@@ -25883,12 +25891,10 @@ const HOLD_TAP_TEXT = {
 // Measured with tools/stat-report.mjs (the numbers are in the changelog). A 5 is where it was; the ends moved:
 //   Speed     a 10 sprints 20% faster than a 5 (was 28%), a 1 25% slower (was 23%). Glow and on fire together add
 //             at most 10% (they stacked to 21%), so a 10 glowing on fire is 1.32x a 5's sprint (was 1.56x).
-//   Shooting  one curve f for the shot odds and for a green release: a 1 is 0.45 of a 5, a 10 is 1.35 of a 5.
-//             A green jumper from range (past 200 units from the rim) is no longer 95% at any rating: open it's
-//             0.555 x f (1: 25%, 5: 56%, 10: 75%), lightly and heavily contested in the same ratios as before. Close
-//             (inside 120) a green release is as before; in between it blends. Free throws are unchanged.
-//             No jumper from range goes in more than 75% of the time, whatever is on (glow, on fire, a signature
-//             move, trailing). The timing window still grows with the rating, more gently (1: 0.88, 5: 1, 10: 1.15).
+//   Shooting  one curve f for the odds of a shot that isn't green: a 1 is 0.45 of a 5, a 10 is 1.35 of a 5. From
+//             range (past 200 units from the rim) those never go in more than 75% of the time, whatever is on.
+//             (v9.43.0) A green release always goes in, so the rating sets how big the green window is: a 1 has 0.53
+//             of a 5's window and a 10 has 1.73 times it (winLo, winMid, winHi below).
 //   Dunking   the range a dunk can start from: a 5 is as before; each point is 6 units, from -24 (a 1) to +30 at
 //             most (a 10). Signature dunks need the rating: the windmill and (v9.21.0) the reverse need Dunking 6, the
 //             360 needs 7, between the legs (v9.21.0) 8 (below that the same dunk is a tomahawk or a two-hander; the
@@ -25898,7 +25904,7 @@ const HOLD_TAP_TEXT = {
 //             hesitation instead (a behind-the-back a crossover, if you have that), and the CPU doesn't use it.
 //             Signature moves keep the rating they need now. The move ids are unchanged.
 // Every rating is still a number from 1 to 10 (fractions too: the CPU's teams are around 4.6 to 7.5).
-const STAT_CURVE = { shtLo: 0.1375, shtHi: 0.07, spdLo: 0.0625, spdHi: 0.04, green: 0.555, cap: 0.75, far: 200, near: 120,
+const STAT_CURVE = { shtLo: 0.1375, shtHi: 0.07, spdLo: 0.0625, spdHi: 0.04, winLo: 0.40, winMid: 0.75, winHi: 1.30, cap: 0.75, far: 200, near: 120,
   boostCap: 1.10, dnkPt: 6, dnkLo: -24, dnkHi: 30, windmill: 6, 'dunk360': 7, reverse: 6, betweenlegs: 8, cross: 3, btb: 5 };   // (v9.21.0: the reverse needs Dunking 6, between the legs 8)
 function statF(v) { v = v == null ? 5 : v; return v <= 5 ? 1 - (5 - v) * STAT_CURVE.shtLo : 1 + (v - 5) * STAT_CURVE.shtHi; }
 function handleOf(p) { const s = (p && p.st) || {}; return ((s.spd == null ? 5 : s.spd) + (s.pas == null ? 5 : s.pas)) / 2; }
@@ -25912,19 +25918,9 @@ function rangeK(p) { const h = attackHoop(p.team), d = Math.hypot(p.x - h.x, p.z
 
 spdBase = v => 230 * (v == null || v >= 5 ? 1 + ((v == null ? 5 : v) - 5) * STAT_CURVE.spdHi : 1 - (5 - v) * STAT_CURVE.spdLo);
 shtK = v => 0.93 * statF(v);
-winK = v => { v = v == null ? 5 : v; return 0.85 + v * 0.03; };
+winK = v => { const C = STAT_CURVE; v = v == null ? 5 : v; return v <= 5 ? lerp(C.winLo, C.winMid, (v - 1) / 4) : lerp(C.winMid, C.winHi, (v - 5) / 5); };
 dnkRange = v => 15 + clamp(((v == null ? 5 : v) - 5) * STAT_CURVE.dnkPt, STAT_CURVE.dnkLo, STAT_CURVE.dnkHi);
-{
-  const old = greenOdds;
-  greenOdds = function (p, od, air) {
-    const was = old.apply(this, arguments);
-    if (M.phase === 'ft') return was;
-    const k = rangeK(p); if (k <= 0) return was;
-    const open = Math.min(STAT_CURVE.cap, STAT_CURVE.green * statF(p.st.sht)), now = open * was / 0.95;
-    return lerp(was, now, k);
-  };
-  shotFinal = function (p, prob) { return M.phase !== 'ft' && rangeK(p) >= 1 ? Math.min(prob, STAT_CURVE.cap) : prob; };
-}
+shotFinal = function (p, prob) { return M.phase !== 'ft' && rangeK(p) >= 1 ? Math.min(prob, STAT_CURVE.cap) : prob; };
 // ---- speed: glow and on fire together add at most 10%
 {
   const _spd = Player.prototype.speed;
@@ -29929,7 +29925,7 @@ const TUT0_LESSONS = [
     done: s => s.sprint > 0.6 },
   { id: 'pass', side: 'off', title: 'Pass', text: () => tk('Tap J to pass to Sh. Saleem. He will give it back.', 'Tap PASS to throw it to Sh. Saleem. He will give it back.', 'Tap X to pass to Sh. Saleem. He will give it back.'),
     place: { me: [800, 300], mate: [1000, 520], ball: true }, done: s => s.passed && s.back },
-  { id: 'shoot', side: 'off', title: 'Shoot', text: () => tk('Hold K to jump, and let go at the top of your jump. A green flash is a perfect release.', 'Hold SHOOT to jump, let go at the top. Green is perfect.', 'Hold A to jump, let go at the top. Green is perfect.'),
+  { id: 'shoot', side: 'off', title: 'Shoot', text: () => tk('Hold K to jump, and let go at the top of your jump. A green release always goes in.', 'Hold SHOOT to jump, let go at the top. Green always goes in.', 'Hold A to jump, let go at the top. Green always goes in.'),
     place: { me: [1010, 300], ball: true }, done: s => s.shotDone },
   { id: 'defend', side: 'def', title: 'Defend', text: () => tk('Now they have it. Hold L to guard ' + tut0Opp() + ': you stay between him and the rim.', 'Now they have it. Hold DEFEND to guard ' + tut0Opp() + ', between him and the rim.', 'Now they have it. Hold Y to guard ' + tut0Opp() + ', between him and the rim.'),
     place: { me: [500, 340], opp: [620, 330], oppBall: true }, drive: true, done: s => s.guard > 1.4 },
