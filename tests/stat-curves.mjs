@@ -1,9 +1,11 @@
 // v9.19.0 stats scale properly, and the Hikmah challenge (tests/run.mjs registers them; fast tier):
 //   stat-curves   speed at 1, 5 and 10 (jogging and sprinting): a 10 is 1.18-1.22 of a 5, a 1 0.73-0.77; glow and on
 //                 fire together add at most 10%. Shooting, measured the way stat-report does (a CPU shooter at Medium,
-//                 its own release timing, open mid-range): a 1 makes 38-55% as often as a 5, a 10 125-145%, and no
-//                 jumper from range has a make chance above 75% (a 10 glowing and on fire, every green). Dunk range: a 5
-//                 is as before, a 10 adds at most 30; the windmill needs Dunking 6, the 360 needs 7
+//                 its own release timing, open mid-range): a 1 makes 38-55% as often as a 5, a 10 125-145%. (v9.43.0)
+//                 A green release always goes in: a 1 from range with a defender in his face and contact, a deep three, a
+//                 close shot and a free throw, 60 each; the green window grows with the rating (a 1 under 0.6 of a 5, a
+//                 10 over 1.6 of it, never under a frame) and one frame outside it isn't green. A shot from range that
+//                 isn't green has a make chance of at most 75% (a 10 glowing and on fire). Dunk range: a 5 is as before, a 10 adds at most 30; the windmill needs Dunking 6, the 360 needs 7
 //   move-needs    the crossover needs Ball handling 3, the behind-the-back 5: below it your input makes a hesitation (or a
 //                 crossover), and in a seeded CPU game a team whose players are below it never uses those moves
 //   hikmah-text   no player-facing text says "Noor" except the team (Masjid Al-Noor) and people's names: every literal the
@@ -37,19 +39,33 @@ export function statCurveTests({ newContext, open }) {
         set({ sht: v }); window.__seed(9000 + v * 7919 + (glow ? 5 : 0)); let ev = 0, k = 0, max = 0;
         for (let i = 0; i < n; i++) {
           calm(); M.phase = 'live'; M.clock = 500; M.shotClock = 24; giveBall(p); place(p, h.x + h.dir * 300, h.z); p.state = 'free'; p.vx = p.vz = 0; p.y = 0; if (glow) p.boost = 10; if (fire) p.fire = true;
-          let got = null; const _sf = shotFinal; shotFinal = function (q, pr) { const x = _sf.apply(this, arguments); if (q === p && got == null) got = x; return x; };
-          startShot(p); try { for (let s = 0; s < 200 && got == null; s++) updateMatch(STEP); } finally { shotFinal = _sf; }
-          if (got != null) { ev += clamp(got, 0.02, 0.97); k++; max = Math.max(max, got); }
+          let got = null, off = null; const _sf = shotFinal, _ls = launchShot; shotFinal = function (q, pr) { const x = _sf.apply(this, arguments); if (q === p) off = x; return x; };
+          launchShot = function (q) { if (q === p && got == null) got = off == null ? 1 : clamp(off, 0.02, 0.97); return _ls.apply(this, arguments); };   // a green is never asked for its odds: it goes in
+          startShot(p); try { for (let s = 0; s < 200 && got == null; s++) updateMatch(STEP); } finally { shotFinal = _sf; launchShot = _ls; }
+          if (got != null) { ev += got; k++; if (off != null) max = Math.max(max, off); }
         }
         return { pct: k ? ev / k : 0, k, max };
       };
       const s1 = shots(1, false, false, 150), s5 = shots(5, false, false, 150), s10 = shots(10, false, false, 150), top = shots(10, true, true, 80);
       o.shots = { r1: +(s1.pct / s5.pct).toFixed(3), r10: +(s10.pct / s5.pct).toFixed(3), p5: +s5.pct.toFixed(3), maxTop: +top.max.toFixed(3), n: [s1.k, s5.k, s10.k, top.k] };
-      // a green release from range, open: by the rating, never above 75%
-      p.human = 0; place(p, h.x + h.dir * 300, h.z);
-      o.green = [1, 5, 10].map(v => { set({ sht: v }); return +greenOdds(p, 999, false).toFixed(3); });
-      set({ sht: 10 }); o.capped = +shotFinal(p, 0.95).toFixed(3);
-      place(p, h.x + h.dir * 60, h.z); o.greenClose = +greenOdds(p, 999, false).toFixed(3);   // close: as before
+      // a green always goes in; the rating is the size of the window
+      p.human = 0; calm(); const foe = p.opps[0], fx = foe.x, fz = foe.z;
+      place(p, h.x + h.dir * 300, h.z); p.jumpVy = JUMP_VY;
+      o.win = [1, 5, 10].map(v => { set({ sht: v }); return +(shotWindow(p) * 1000).toFixed(1); });
+      const green = (d, near, k, ft, early) => {                                // how many of 60 were green, and how many went in
+        let g = 0, m = 0; set({ sht: 1 });
+        for (let i = 0; i < 60; i++) {
+          calm(); M.phase = ft ? 'ft' : 'live'; giveBall(p); place(p, h.x + h.dir * d, h.z); p.y = 40; p.state = 'shoot'; p.jumpVy = JUMP_VY;
+          if (near) { place(foe, p.x - h.dir * 15, p.z); foe.y = 30; } else place(foe, fx, fz);
+          p.st_t = apexT(p) - (early ? shotWindow(p) + STEP : 0); p.contactK = k; releaseShot(p); p.contactK = null; foe.y = 0;
+          if (ball.shot.green) g++; if (ball.shot.make) m++;
+        }
+        M.phase = 'live'; ball.shot = null; ball.state = 'loose'; giveBall(p); place(foe, fx, fz); return [g, m];
+      };
+      o.green = { contested: green(300, true, 0.48), deep: green(500, false, 1), close: green(60, true, 0.48), ft: green(200, false, 1, true) };
+      o.missed = green(300, true, 0.48, false, true);
+      set({ sht: 1 }); place(p, h.x + h.dir * 500, h.z); place(foe, p.x - h.dir * 15, p.z); o.minWin = +shotWindow(p).toFixed(4); place(foe, fx, fz);
+      set({ sht: 10 }); place(p, h.x + h.dir * 300, h.z); o.capped = +shotFinal(p, 0.95).toFixed(3);
       p.human = -1;
       // dunks: the range a dunk starts from (sprinting), and the signature dunks
       const far = v => { set({ dnk: v }); let best = 0; for (let d = 60; d <= 420; d += 5) { calm(); giveBall(p); place(p, h.x + h.dir * d, h.z); p.state = 'free'; p.cmd.turbo = true; p.vx = -h.dir * p.speed(); p.vz = 0; if (canDunk(p)) best = d; } p.cmd.turbo = false; return best; };
@@ -65,12 +81,14 @@ export function statCurveTests({ newContext, open }) {
     const near = (x, a, b) => x >= a && x <= b;
     const ok = near(j10 / j5, 1.18, 1.22) && near(s10 / s5, 1.18, 1.22) && near(j1 / j5, 0.73, 0.77) && near(s1 / s5, 0.73, 0.77) && r.boosts <= 1.101
       && near(S.r1, 0.38, 0.55) && near(S.r10, 1.25, 1.45) && S.maxTop <= 0.75 && S.n.every(n => n > 50)
-      && r.green[0] < 0.3 && near(r.green[1], 0.5, 0.6) && r.green[2] <= 0.75 && r.capped === 0.75 && r.greenClose === 0.95
+      && Object.values(r.green).every(([g, m]) => g === 60 && m === 60) && r.missed[0] === 0 && r.missed[1] < 30
+      && r.win[0] / r.win[1] < 0.6 && r.win[2] / r.win[1] > 1.6 && r.minWin >= 0.0084 && r.capped === 0.75
       && r.dunk[1] === 205 && r.dunk[2] - r.dunk[1] <= 30 && r.dunk[0] < r.dunk[1]
       && r.sig.wm5 !== 'windmill' && r.sig.wm6 === 'windmill' && r.sig.d360_6 !== '360' && r.sig.d360_7 === '360' && !errs.length;
     return { ok, detail: [`speed jog ${r.jog.join(' / ')}, sprint ${r.spr.join(' / ')} (1 / 5 / 10): 10 is ${(s10 / s5).toFixed(3)} of a 5, a 1 ${(s1 / s5).toFixed(3)}; glow + fire x${r.boosts}`,
-      `open mid-range make chance (CPU at Medium): a 5 ${S.p5}; a 1 is ${S.r1} of a 5, a 10 ${S.r10}; highest chance glowing and on fire ${S.maxTop} (${S.n.join('/')} shots)`,
-      `a green release from range, open: ${r.green.join(' / ')}; 0.95 from range is capped to ${r.capped}; close ${r.greenClose}`,
+      `open mid-range make chance (CPU at Medium): a 5 ${S.p5}; a 1 is ${S.r1} of a 5, a 10 ${S.r10}; highest chance not green, glowing and on fire ${S.maxTop} (${S.n.join('/')} shots)`,
+      `green releases by a 1 (green, made, of 60): ${JSON.stringify(r.green)}; a frame outside the window ${r.missed.join(', ')}`,
+      `green window at 1 / 5 / 10 (ms either side): ${r.win.join(' / ')}; the smallest ${r.minWin} s; not green from range is capped to ${r.capped}`,
       `dunk range sprinting at 1 / 5 / 10: ${r.dunk.join(' / ')}; signature dunks ${JSON.stringify(r.sig)}`, ...errs] };
   };
   T['move-needs'] = async ({ browser, base }) => {

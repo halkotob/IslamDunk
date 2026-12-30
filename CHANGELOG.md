@@ -1,5 +1,18 @@
 # Changelog
 
+## 9.43.0: green always goes in
+- **A green release always goes in**, from anywhere and whoever shoots it: open or with a hand in the shooter's face, a
+  three, a layup you release yourself, a free throw. (A green from range used to go in 25% to 75% of the time, by the
+  Shooting rating.) A shot can still be blocked.
+- **Shooting is now the size of the green window.** On an open mid-range shot at Medium it's 15 ms either side of the
+  top of the jump for a 1, 28 for a 5 and 49 for a 10 (it was 33, 38 and 43). Distance, a close defender and the difficulty
+  still shrink it, and the green zone on the shot meter follows it. It's never smaller than one frame inside half court.
+- A release that isn't green keeps the odds it had, by rating, range and contest.
+- **The CPU** follows the same rule. Its release timing is a little less steady, so its teams score about what they did
+  (Medium 36 points a game against 35, Hard 37 against 36), and CPU players in the mini-games time their shots less
+  tightly for the same reason.
+- The tutorial and the story's first game say that green always goes in.
+
 ## 9.42.0: text entry with a controller, and a store trailer
 - **Import with a controller** (Steam Deck, follow-up ST12): Paste on Import a code (Teams & Players) and Import a
   career now reads the clipboard through the desktop app, so pressing A works with a code copied anywhere (Steam chat,

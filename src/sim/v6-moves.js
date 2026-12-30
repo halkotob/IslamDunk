@@ -215,7 +215,7 @@ function startEuro(p) {
     _ss(p);
     if (p.state === 'windup' && p.human >= 0) p.windT = M.phase === 'ft' ? 0.1 : 0.13;
     if (p.shotType && TYPE_JUMP[p.shotType]) p.jumpVy = TYPE_JUMP[p.shotType];
-    if (p.human < 0) p.ai.relT = apexT(p) + gauss() * aiCfg(p.team).relErr * (2 - compK(p));
+    if (p.human < 0) p.ai.relT = apexT(p) + gauss() * cpuRelErr(p) * (2 - compK(p));
   };
   const _sw = shotWindow;
   shotWindow = function (p, x = p.x, z = p.z) { return _sw(p, x, z) * (p.human >= 0 ? compK(p) : 1) * (TYPE_WIN[p.shotType] || 1); };

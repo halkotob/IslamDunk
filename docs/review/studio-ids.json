@@ -2064,10 +2064,10 @@
   "text/career/story/story-ch0/he-s-going-up-press-a7ztk0": "9.35.1",
   "text/career/story/story-ch0/he-s-going-up-press-ubgnfp": "9.35.1",
   "text/career/story/story-ch0/he-s-going-up-tap-85ycs1": "9.35.1",
-  "text/career/story/story-ch0/hold-a-to-jump-let-jkhuuu": "9.35.1",
+  "text/career/story/story-ch0/hold-a-to-jump-let-dzecq9": "9.43.0",
   "text/career/story/story-ch0/hold-b-while-you-move-ddy6b8": "9.35.1",
-  "text/career/story/story-ch0/hold-k-to-jump-and-mix28m": "9.35.1",
-  "text/career/story/story-ch0/hold-shoot-to-jump-let-gsy9re": "9.35.1",
+  "text/career/story/story-ch0/hold-k-to-jump-and-ut7vo8": "9.43.0",
+  "text/career/story/story-ch0/hold-shoot-to-jump-let-jxl33p": "9.43.0",
   "text/career/story/story-ch0/move-with-the-left-stick-yj93vm": "9.35.1",
   "text/career/story/story-ch0/move-with-w-a-s-umdh5k": "9.35.1",
   "text/career/story/story-ch0/now-play-it-out-sb7f14": "9.35.1",
@@ -2683,6 +2683,12 @@
   "text/core/config/prefers-reduced-motion-reduce-s0w1dt": "8.6.0",
   "text/core/config/use-strict-wlua2p": "8.6.0",
   "text/core/config/very-easy-7r8mbp": "8.6.0",
+  "text/core/deck-text/copy-the-code-first-from-b7uytw": "9.43.0",
+  "text/core/deck-text/no-clipboard-re8heg": "9.43.0",
+  "text/core/deck-text/paste-or-type-a-team-9k59rs": "9.43.0",
+  "text/core/deck-text/steam-keyboard-e2j9og": "9.43.0",
+  "text/core/deck-text/steam-s-keyboard-isn-t-gvy9qe": "9.43.0",
+  "text/core/deck-text/the-clipboard-is-empty-copy-rzdgsx": "9.43.0",
   "text/core/demo/3-on-3-73vkt6": "9.37.0",
   "text/core/demo/3-on-3-is-r52lk2": "9.37.0",
   "text/core/demo/a-game-against-the-cpu-f2uzyw": "9.37.0",
@@ -3617,13 +3623,13 @@
   "text/screens/tutorial/he-s-going-to-shoot-mmcfex": "8.7.0",
   "text/screens/tutorial/he-s-going-to-shoot-pfrzyu": "8.7.0",
   "text/screens/tutorial/he-s-going-to-shoot-wwnwso": "8.7.0",
-  "text/screens/tutorial/hold-a-to-jump-let-caycur": "8.7.0",
+  "text/screens/tutorial/hold-a-to-jump-let-9o954v": "9.43.0",
   "text/screens/tutorial/hold-b-or-rt-while-ylu560": "8.7.0",
   "text/screens/tutorial/hold-defend-on-defense-you-kip1cd": "8.7.0",
   "text/screens/tutorial/hold-h-or-l-on-nir336": "8.7.0",
-  "text/screens/tutorial/hold-k-to-jump-let-0fqoot": "8.7.0",
+  "text/screens/tutorial/hold-k-to-jump-let-6ns3vl": "9.43.0",
   "text/screens/tutorial/hold-shift-while-you-move-r3nksm": "8.7.0",
-  "text/screens/tutorial/hold-shoot-to-jump-let-y1pv87": "8.7.0",
+  "text/screens/tutorial/hold-shoot-to-jump-let-3kaozn": "9.43.0",
   "text/screens/tutorial/hold-y-on-defense-you-cvv8gl": "8.7.0",
   "text/screens/tutorial/move-with-the-left-stick-mlmu68": "8.7.0",
   "text/screens/tutorial/move-with-the-stick-on-anza9q": "8.7.0",
@@ -10181,6 +10187,11 @@
    "version": "9.35.1",
    "was": "9.32.0"
   },
+  "text/career/story/story-ch0/hold-a-to-jump-let-jkhuuu": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "9.35.1"
+  },
   "text/career/story/story-ch0/hold-b-while-you-move-2slu09": {
    "reason": "9.35.1: the guided tutorial replaces the checklist; the left bar is Continue story and Menu",
    "version": "9.35.1",
@@ -10196,6 +10207,11 @@
    "version": "9.35.1",
    "was": "9.32.0"
   },
+  "text/career/story/story-ch0/hold-k-to-jump-and-mix28m": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "9.35.1"
+  },
   "text/career/story/story-ch0/hold-l-on-defense-to-pfpq7c": {
    "reason": "9.35.1: the guided tutorial replaces the checklist; the left bar is Continue story and Menu",
    "version": "9.35.1",
@@ -10210,6 +10226,11 @@
    "reason": "9.35.1: the guided tutorial replaces the checklist; the left bar is Continue story and Menu",
    "version": "9.35.1",
    "was": "9.32.0"
+  },
+  "text/career/story/story-ch0/hold-shoot-to-jump-let-gsy9re": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "9.35.1"
   },
   "text/career/story/story-ch0/hold-y-on-defense-w62hdc": {
    "reason": "9.35.1: the guided tutorial replaces the checklist; the left bar is Continue story and Menu",
@@ -11465,6 +11486,21 @@
    "reason": "v9.17.10: the shove is removed (Turbo + Pass on defense is a steal; late and trailing, the foul on purpose). Its animation, the hard-foul call and its words, and the shove tips and goals are gone; the clean goal and scenario count fouls instead",
    "version": "9.17.10",
    "was": "phase1"
+  },
+  "text/screens/tutorial/hold-a-to-jump-let-caycur": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "8.7.0"
+  },
+  "text/screens/tutorial/hold-k-to-jump-let-0fqoot": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "8.7.0"
+  },
+  "text/screens/tutorial/hold-shoot-to-jump-let-y1pv87": {
+   "reason": "9.43.0: the shooting tips now say green always goes in",
+   "version": "9.43.0",
+   "was": "8.7.0"
   },
   "text/screens/tutorial/press-y-while-pushing-the-924gyj": {
    "reason": "9.36.0: the pad's dribble moves are on the right stick",

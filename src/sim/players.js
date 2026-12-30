@@ -184,17 +184,21 @@ function handsMid(p) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
 }
 // --- shooting
+// The CPU's release error (seconds): the difficulty's, plus a hand that is never perfectly steady. A green always goes
+// in (v9.43.0), so without it Hard would green nearly every open shot.
+const CPU_HAND = 0.05;
+function cpuRelErr(p) { return Math.hypot(aiCfg(p.team).relErr, CPU_HAND); }
 function startShot(p) {
   const h = attackHoop(p.team);
   p.state = 'windup'; p.st_t = 0; p.face = sgn(h.x - p.x); p.vx *= 0.2; p.vz *= 0.2;
   p.jumpVy = SIG_JUMP[p.sigShot] || JUMP_VY;                          // each signature move has its own release timing
-  if (p.human < 0) p.ai.relT = apexT(p) + gauss() * aiCfg(p.team).relErr;
+  if (p.human < 0) p.ai.relT = apexT(p) + gauss() * cpuRelErr(p);
   notifyShot(p);
 }
 // stat hooks (v9.19.0 sets the curves in sim/v919-stat-curves.js; these are the formulas before it)
 let spdBase = v => 165 + v * 13, shtK = v => 0.72 + v * 0.042, winK = v => 0.7 + v * 0.06;
 let dnkRange = v => v * 3;
-let greenOdds = (p, od, air) => od < 25 || air ? 0.65 : od < 70 ? 0.85 : 0.95, shotFinal = (p, prob) => prob;
+let shotFinal = (p, prob) => prob;                  // the last word on a shot that isn't green (a green always goes in)
 function shotProbability(p, x, z, contestDist) {
   const h = attackHoop(p.team), d = Math.hypot(x - h.x, z - h.z);
   let b = d < 70 ? 0.8 : clamp(0.86 - 0.00135 * d, 0.03, 0.9);
@@ -209,7 +213,9 @@ function shotProbability(p, x, z, contestDist) {
   if (d > 560) b *= 0.3;
   return clamp(b, 0.02, 0.95);
 }
-// Green window (seconds from the jump apex) = 0.045 x rating x difficulty x distance.
+// Green window (seconds from the jump apex) = 0.0375 x rating x difficulty x distance x contest. A green always goes in
+// (v9.43.0), so this window is what a rating, the range and a defender change. Never under one frame inside half court.
+const GREEN_MIN = 0.009;
 function humanDiffMult() {
   if (M.dmOverride != null) return M.dmOverride;                     // online guest: host's value
   if (M.career && M.careerL != null) { const L = M.careerL; return L <= 1 ? lerp(1.5, 1.0, L) : lerp(1.0, 0.7, Math.min(1, L - 1)); }
@@ -220,16 +226,16 @@ function shotWindow(p, x = p.x, z = p.z) {
   if (d >= 560) return 0;                                              // half court or farther: no green
   const dist = d > THREE_R + 80 ? 0.6 : isThree(x, z, h) ? 0.85 : 1.0;
   // base window ~17% tighter than before, and it shrinks further under a close contest
-  return 0.0375 * winK(p.st.sht) * (p.human >= 0 ? humanDiffMult() : 1) * dist * contestK(p, x, z) * (clutchTime() ? 1 + 0.05 * (st7(p, 'clu') - 5) : 1);   // clutch: calmer timing late
+  return Math.max(GREEN_MIN, 0.0375 * winK(p.st.sht) * (p.human >= 0 ? humanDiffMult() : 1) * dist * contestK(p, x, z) * (clutchTime() ? 1 + 0.05 * (st7(p, 'clu') - 5) : 1));   // clutch: calmer timing late
 }
-// Tiers: GREEN ignores the normal formula (open 95%, light contest 85%, heavy 65%);
+// Tiers: GREEN always goes in, whatever the rating, the range or the contest (v9.43.0; it can still be blocked);
 // GOOD is the normal formula +5%; OFF keeps the old early/late penalty.
 function releaseShot(p) {
   if (ball.owner !== p) { p.state = 'post'; return; }
   const h = attackHoop(p.team), apex = apexT(p), e = Math.abs(p.st_t - apex), win = shotWindow(p);
-  const od = nearestOppDist(p.x, p.z, p.team), air = p.opps.some(o => o.y > 25 && dxz(o, p) < 60);
+  const air = p.opps.some(o => o.y > 25 && dxz(o, p) < 60);
   let prob, tier;
-  if (win > 0 && e <= win) { tier = 'green'; prob = greenOdds(p, od, air); }
+  if (win > 0 && e <= win) { tier = 'green'; prob = 1; }
   else {
     prob = shotProbability(p, p.x, p.z);
     if (win > 0 && e <= win * 3) { tier = 'good'; prob += 0.05; }
@@ -237,7 +243,8 @@ function releaseShot(p) {
     if (air) prob *= 0.78;                                             // hand in the face
     if (p.sigShot) prob *= 1.1;                                        // signature moves: slightly better odds
   }
-  const make = Math.random() < clamp(shotFinal(p, prob * clutchK(p) * (p.contactK || 1), tier), 0.02, 0.97);   // contact (and-one chances) lowers it
+  const roll = Math.random();                                          // rolled for a green too: the same random stream either way
+  const make = tier === 'green' || roll < clamp(shotFinal(p, prob * clutchK(p) * (p.contactK || 1)), 0.02, 0.97);   // contact (and-one chances) lowers it
   const ftShot = M.phase === 'ft';
   const pts = ftShot ? 1 : isThree(p.x, p.z, h) ? 3 : 2;
   if (ftShot) p.stats.fta = (p.stats.fta || 0) + 1; else { p.stats.fga++; if (pts === 3) p.stats.tpa = (p.stats.tpa || 0) + 1; }
