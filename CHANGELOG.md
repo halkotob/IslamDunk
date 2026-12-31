@@ -1,5 +1,9 @@
 # Changelog
 
+## 9.43.1: league games no longer nudge yours
+- The other league games are played in the background and shouldn't affect your next game. One thing got through: the
+  commentary's memory of its last signature-move line. It's now kept apart, and the test checks five seeds instead of one.
+
 ## 9.43.0: green always goes in
 - **A green release always goes in**, from anywhere and whoever shoots it: open or with a hand in the shooter's face, a
   three, a layup you release yourself, a free throw. (A green from range used to go in 25% to 75% of the time, by the

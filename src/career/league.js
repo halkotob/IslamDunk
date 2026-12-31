@@ -63,7 +63,7 @@ function lgRestoreObj(S) {
 }
 function lgGlobals() {
   const g = [M, ball, cam, FX, Game];
-  for (const n of ['PossLog', 'CGame', 'REEL', 'React8', '_lastCall']) { try { const v = (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : null'); if (v && typeof v === 'object') g.push(v); } catch (e) {} }
+  for (const n of ['PossLog', 'CGame', 'REEL', 'React8', '_lastCall', '_sigLast']) { try { const v = (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : null'); if (v && typeof v === 'object') g.push(v); } catch (e) {} }
   return g;
 }
 function lgSnapAll() {
@@ -97,7 +97,11 @@ function lgStubs(rng) {
 
 // state that outlives a match and steers its random numbers (the commentary avoids repeating its last line): a league
 // game starts it empty, so its result depends on its seed alone (ours is saved and restored around every slice)
-function lgFresh() { if (typeof _lastCall !== 'undefined') for (const k of Object.keys(_lastCall)) delete _lastCall[k]; }
+// (v9.43.1: the signature-move lines keep their own memory, _sigLast: it leaked into your next game)
+function lgFresh() {
+  if (typeof _lastCall !== 'undefined') for (const k of Object.keys(_lastCall)) delete _lastCall[k];
+  if (typeof _sigLast !== 'undefined') for (const k of Object.keys(_sigLast)) delete _sigLast[k];
+}
 // ---------------------------------------------------------------- one league game: start, slices, finish
 function lgJob(b, m) { return { key: lgKey(b, m), a: m.a, b: m.b, stage: C.stage, cseed: C.seed, round: lgRoundName(b, m) }; }
 function lgBegin(job) {

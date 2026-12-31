@@ -47,9 +47,9 @@ export function leagueTests({ newContext, open }) {
 
   T['league-determinism'] = async ({ browser, base }) => {
     const errs = [], ctx = await newContext(browser, { seed: true });
-    const one = async mode => { const p = await open(ctx, base + '/', errs, 'league-det ' + mode); await prep(p, mode);
-      const v = await p.evaluate(() => {
-        window.__seed(23); window.__cFresh(); window.__lgPlayDay(); window.__lgPlayDay();   // (v9.21.0: 22 -> 23, the same reason with the new CPU defense. v9.19.2: seed 21 -> 22; with the new Local rosters, at 21 the real league and the fallback give the other games different results and your day-2 game came out different; at 22 to 25 the next game is the same)
+    const one = async (mode, seed = 23) => { const p = await open(ctx, base + '/', errs, 'league-det ' + mode); await prep(p, mode);
+      const v = await p.evaluate(seed => {
+        window.__seed(seed); window.__cFresh(); window.__lgPlayDay(); window.__lgPlayDay();   // (v9.43.1: several seeds. One seed could miss a leak by luck: the commentary's memory for signature moves did leak, which is probably why 21 and 22 were given up)
         const lg = JSON.stringify(C.lg), bracket = JSON.stringify(C.bracket);
         // the next game we play: from here on, the same inputs must give the same game
         startCareerMatch(); for (let i = 0; i < 8 && Game.screen === 'story'; i++) Game.story.then();
@@ -57,8 +57,9 @@ export function leagueTests({ newContext, open }) {
         for (let n = 0; n < 1800; n++) { updateMatch(STEP); if (Game.screen === 'halftime') Game.screen = 'play'; }
         const next = JSON.stringify({ s: M.teams.map(t => t.score), p: M.players.map(q => [q.x, q.z, q.state, q.stats]), b: [ball.x, ball.y, ball.z], r: Math.random() });
         return { lg, bracket, next };
-      }); await p.close(); return v; };
+      }, seed); await p.close(); return v; };
     const A = await one('real'), A2 = await one('real'), B = await one('fallback');
+    const other = {}; for (const sd of [21, 24, 28, 30]) { const [r, f] = await Promise.all([one('real', sd), one('fallback', sd)]); other[sd] = r.next === f.next; }
     // background slices on the hub: the hub's own state is untouched
     const p = await open(ctx, base + '/', errs, 'league-det idle'); await prep(p);
     const idle = await p.evaluate(() => {
@@ -70,8 +71,8 @@ export function leagueTests({ newContext, open }) {
       return { same: s1 === s2, rng: r0 === r1, slices, cached: Object.keys(LEAGUE.cache).length };
     });
     await ctx.close();
-    const ok = A.lg === A2.lg && A.bracket === A2.bracket && A.next === A2.next && A.next === B.next && idle.same && idle.rng && idle.cached === 3 && !errs.length;
-    return { ok, detail: [`same seed, same league: ${A.lg === A2.lg && A.bracket === A2.bracket}; next game same with real league games or none: ${A.next === B.next}; idle: ${JSON.stringify(idle)}`, ...errs] };
+    const ok = A.lg === A2.lg && A.bracket === A2.bracket && A.next === A2.next && A.next === B.next && Object.values(other).every(Boolean) && idle.same && idle.rng && idle.cached === 3 && !errs.length;
+    return { ok, detail: [`same seed, same league: ${A.lg === A2.lg && A.bracket === A2.bracket}; next game same with real league games or none: ${A.next === B.next}, at other seeds ${JSON.stringify(other)}; idle: ${JSON.stringify(idle)}`, ...errs] };
   };
 
   T['league-headless'] = async ({ browser, base }) => {
